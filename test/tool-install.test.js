@@ -66,7 +66,7 @@ function unixFixture(t) {
   return { run, sha256, installDir, binDir };
 }
 
-test('Unix installer creates a runnable durable command', { skip: process.platform === 'win32' }, (t) => {
+test('Unix installer creates a runnable durable command', { skip: process.platform === 'win32' ? 'Unix installer (install.sh); not run on win32' : false }, (t) => {
   const { run, binDir } = unixFixture(t);
   const installed = run();
   assert.equal(installed.status, 0, installed.stderr);
@@ -77,7 +77,7 @@ test('Unix installer creates a runnable durable command', { skip: process.platfo
   assert.equal(executed.stdout.trim(), 'fixture tool');
 });
 
-test('Unix installer verifies AGENTIC_SWE_SHA256 before extracting', { skip: process.platform === 'win32' }, (t) => {
+test('Unix installer verifies AGENTIC_SWE_SHA256 before extracting', { skip: process.platform === 'win32' ? 'Unix installer (install.sh); not run on win32' : false }, (t) => {
   const { run, sha256, binDir } = unixFixture(t);
   const installed = run({ AGENTIC_SWE_SHA256: sha256.toUpperCase() });
   assert.equal(installed.status, 0, installed.stderr);
@@ -85,7 +85,7 @@ test('Unix installer verifies AGENTIC_SWE_SHA256 before extracting', { skip: pro
   assert.ok(fs.existsSync(path.join(binDir, 'agentic-swe')));
 });
 
-test('Unix installer refuses a SHA-256 mismatch and installs nothing', { skip: process.platform === 'win32' }, (t) => {
+test('Unix installer refuses a SHA-256 mismatch and installs nothing', { skip: process.platform === 'win32' ? 'Unix installer (install.sh); not run on win32' : false }, (t) => {
   const { run, installDir, binDir } = unixFixture(t);
   const refused = run({ AGENTIC_SWE_SHA256: '0'.repeat(64) });
   assert.notEqual(refused.status, 0);
