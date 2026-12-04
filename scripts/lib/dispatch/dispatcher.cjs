@@ -15,11 +15,14 @@ const { getDefaultPluginRoot } = require('../work-engine/engine.cjs');
 const { loadGoal, commitGoal, assertGoalBudget } = require('../work-engine/goal.cjs');
 const {
   canonical,
+  commitState,
   assertProjection,
   readJournal,
+  lastSnapshotSeq,
   projectedState,
   recoverState,
 } = require('../shared/journal.cjs');
+const { withWriteLockSync } = require('../shared/state-lock.cjs');
 const { resolvePolicyChecked, checkTrackRules } = require('../policy/merge.cjs');
 const { loadRoles } = require('../policy/roles.cjs');
 
@@ -41,6 +44,9 @@ const GOAL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const PLANNABLE_GOAL_STATES = new Set(['goal-discovery', 'goal-execute']);
 const STARTABLE_GOAL_STATES = new Set(['goal-execute']);
 const ESCALATED = /^escalate-/;
+const HUMAN_GATE_STATES = new Set(['approval-wait', 'ambiguity-wait']);
+const DEFAULT_MAX_PARALLEL = 1;
+const DEFAULT_MAX_ATTEMPTS = 1;
 
 function itemHash(item) {
   const { approval, ...content } = item || {};
@@ -107,6 +113,112 @@ function validateItem(item, seen) {
 
 function childWorkId(goalId, itemId) {
   return `${goalId}--${itemId}`;
+}
+
+function attemptWorkId(workId, attempt) {
+  return attempt > 1 ? `${workId}.a${attempt}` : workId;
+}
+
+function goalEngineVersion(pluginRoot) {
+  const root = path.resolve(pluginRoot || getDefaultPluginRoot());
+  const packageJson = readJsonOrNull(path.join(root, 'package.json')) || {};
+  const files = ['state-machine.json', 'goal-state-machine.json'];
+  const digests = {};
+  for (const file of files) {
+    const full = path.join(root, file);
+    digests[file] = fs.existsSync(full)
+      ? crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex')
+      : null;
+  }
+  return { version: packageJson.version || 'unknown', state_machine_digests: digests };
+}
+
+
+function enginePinMismatch(workDir, pluginRoot) {
+  const state = readJsonOrNull(path.join(workDir, 'state.json'));
+  const pinned = state && state.pipeline;
+  if (!pinned || pinned.engine_version == null || !pinned.state_machine_digests) {
+    // Write-ahead crash between work-engine init and pin stamp — not a digest flip.
+    return { ok: true, missing: true, running: goalEngineVersion(pluginRoot) };
+  }
+  const current = goalEngineVersion(pluginRoot);
+  if (String(pinned.engine_version) !== String(current.version)) {
+    return {
+      ok: false,
+      code: 'ENGINE_VERSION_MISMATCH',
+      message: `engine_version pinned ${pinned.engine_version} != running ${current.version}`,
+      pinned: { engine_version: pinned.engine_version, state_machine_digests: pinned.state_machine_digests },
+      running: current,
+    };
+  }
+  for (const file of Object.keys(current.state_machine_digests)) {
+    if (pinned.state_machine_digests[file] !== current.state_machine_digests[file]) {
+      return {
+        ok: false,
+        code: 'ENGINE_VERSION_MISMATCH',
+        message: `state machine digest for ${file} differs from the pin recorded at child init`,
+        pinned: { engine_version: pinned.engine_version, state_machine_digests: pinned.state_machine_digests },
+        running: current,
+      };
+    }
+  }
+  return { ok: true, pinned, running: current };
+}
+
+function maxParallel(goal) {
+  const value = goal && goal.budget && goal.budget.max_parallel;
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_PARALLEL;
+}
+
+function maxAttempts(goal) {
+  const value = goal && goal.budget && goal.budget.max_attempts;
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_ATTEMPTS;
+}
+
+function isGateState(state) {
+  return HUMAN_GATE_STATES.has(state);
+}
+
+function writeGoalSnapshotLocked(goalDir, goal, meta, lease) {
+  const loaded = loadGoal(goalDir);
+  if (!loaded.ok) throw new Error(loaded.message);
+  const chain = readJournal(goalDir);
+  if (!chain.ok) {
+    const err = new Error(`goal journal FAILED at seq ${chain.seq}`);
+    err.code = 'INTEGRITY_FAILED';
+    throw err;
+  }
+  const snapshot = commitState(
+    goalDir,
+    goal,
+    { ...meta, expectCurrent: goal.current_state, expectedSeq: chain.events.length },
+    { lease }
+  );
+  const goalPath = path.join(goalDir, 'goal.json');
+  const tmp = `${goalPath}.tmp.${process.pid}`;
+  fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, goalPath);
+  return snapshot;
+}
+
+function mutateGoal(goalDir, actor, decision, mutate) {
+  return withWriteLockSync(goalDir, (lock) => {
+    const loaded = loadGoal(goalDir);
+    if (!loaded.ok) return loaded;
+    const goal = loaded.goal;
+    goal.dispatch = goal.dispatch || {};
+    goal.dispatch.decisions = Array.isArray(goal.dispatch.decisions) ? goal.dispatch.decisions : [];
+    const at = new Date().toISOString();
+    const entry = { at, actor, ...decision };
+    if (decision.decision !== 'starting') goal.dispatch.decisions.push(entry);
+    if (mutate) mutate(goal, entry);
+    goal.updated_at = at;
+    const eventType = decision.decision === 'starting'
+      ? 'executor.starting'
+      : `dispatch.${decision.decision}`;
+    const snapshot = writeGoalSnapshotLocked(goalDir, goal, { type: eventType, at }, lock.lease);
+    return { ok: true, snapshot, entry };
+  });
 }
 
 /**
@@ -208,7 +320,9 @@ function childStatus(workDir) {
   const projected = projectedState(chain);
   if (!projected) return { status: 'interrupted', reason: 'journal is empty' };
   const state = readJsonOrNull(path.join(workDir, 'state.json'));
-  const lastSeq = chain.events[chain.events.length - 1].seq;
+  // Side events (policy/tool/usage) never bump state.journal.seq; compare to the
+  // last snapshot-bearing event, as assertProjection does.
+  const lastSeq = lastSnapshotSeq(chain);
   if (!state) return { status: 'interrupted', reason: 'state.json missing or unreadable', current_state: projected.current_state };
   const proj = assertProjection(workDir, state);
   const seq = state.journal && state.journal.seq;
@@ -218,6 +332,7 @@ function childStatus(workDir) {
   const cur = state.current_state;
   if (cur === 'completed') return { status: 'completed', current_state: cur };
   if (cur === 'pipeline-failed') return { status: 'failed', current_state: cur };
+  if (isGateState(cur)) return { status: 'gate', current_state: cur };
   if (ESCALATED.test(cur)) return { status: 'escalated', current_state: cur };
   return { status: 'active', current_state: cur };
 }
@@ -233,6 +348,70 @@ function nodeStatuses(goalDir, plan) {
     out.set(n.id, waiting.length ? { status: 'blocked', waiting_on: waiting } : { status: 'ready' });
   }
   return out;
+}
+
+function latestChild(goal, itemId) {
+  const children = (goal.children || []).filter((c) => c.item_id === itemId);
+  return children.length ? children[children.length - 1] : null;
+}
+
+function nodeStatusesWithGoal(goalDir, plan, goal) {
+  const root = workRootFor(goalDir);
+  const out = new Map();
+  for (const n of plan.nodes) {
+    const child = latestChild(goal, n.id);
+    const workId = child && child.attempt_work_id ? child.attempt_work_id : n.work_id;
+    const live = childStatus(path.join(root, '.worklogs', workId));
+    if (child && child.status === 'cancelled') out.set(n.id, { status: 'cancelled', current_state: live.current_state });
+    else if (child && child.status === 'started' && live.status === 'pending') {
+      out.set(n.id, { status: 'active', current_state: live.current_state });
+    }
+    else out.set(n.id, live);
+  }
+  for (const n of plan.nodes) {
+    const s = out.get(n.id);
+    if (s.status !== 'pending') continue;
+    const waiting = n.depends_on.filter((d) => out.get(d).status !== 'completed');
+    out.set(n.id, waiting.length ? { status: 'blocked', waiting_on: waiting } : { status: 'ready' });
+  }
+  return out;
+}
+
+/**
+ * Status view derived only from goal.json children (themselves journal-committed).
+ * Used for AC5 equality against the live work-dir view after start/cancel.
+ */
+function goalJournalStatuses(goal, plan) {
+  const statuses = new Map();
+  for (const n of plan.nodes) {
+    const child = latestChild(goal, n.id);
+    if (child && child.status && child.status !== 'starting') {
+      statuses.set(n.id, {
+        status: child.status,
+        current_state: child.current_state || null,
+        work_id: child.attempt_work_id || child.work_id,
+        not_before: child.not_before || null,
+      });
+    }
+  }
+  return statuses;
+}
+
+/** Exponential backoff for retry attempt N (1-indexed attempt of the new child). */
+function retryBackoffMs(attempt) {
+  const n = Math.max(1, Number(attempt) || 1);
+  // attempt 2 → 1s, 3 → 2s, … capped at 60s (tests can override via env, including 0).
+  const raw = process.env.AGENTIC_SWE_RETRY_BACKOFF_MS;
+  const base = raw != null && raw !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0
+    ? Number(raw)
+    : 1000;
+  return Math.min(base * (2 ** Math.max(0, n - 2)), 60_000);
+}
+
+function backoffActive(notBeforeIso, nowMs = Date.now()) {
+  if (!notBeforeIso) return false;
+  const t = Date.parse(notBeforeIso);
+  return Number.isFinite(t) && nowMs < t;
 }
 
 function appendAudit(goalDir, line) {
@@ -323,15 +502,28 @@ function status(opts) {
   if (!loaded.ok) return loaded;
   const p = loaded.goal.dispatch && loaded.goal.dispatch.plan;
   if (!p) return { ok: false, code: 'NO_PLAN', message: 'no dispatch plan; run `dispatch plan` first' };
-  const statuses = nodeStatuses(goalDir, p);
+  const statuses = nodeStatusesWithGoal(goalDir, p, loaded.goal);
+  const fromJournal = goalJournalStatuses(loaded.goal, p);
   const nodes = p.order.map((id) => {
     const n = p.nodes.find((x) => x.id === id);
-    return { id, work_id: n.work_id, track: n.track, role: n.role, depends_on: n.depends_on, ...statuses.get(id) };
+    return {
+      id,
+      work_id: n.work_id,
+      track: n.track,
+      role: n.role,
+      depends_on: n.depends_on,
+      ...statuses.get(id),
+      journal: fromJournal.get(id) || null,
+    };
   });
-  return { ok: true, goal_state: loaded.goal.current_state, nodes };
+  return { ok: true, goal_state: loaded.goal.current_state, nodes, journal_statuses: Object.fromEntries(fromJournal) };
 }
 
-function initChild({ pluginRoot, workRoot, node, objective }) {
+function initChild({ pluginRoot, workRoot, node, objective, engine }) {
+  const workDir = path.join(workRoot, '.worklogs', node.work_id);
+  if (fs.existsSync(path.join(workDir, 'state.json')) && fs.existsSync(path.join(workDir, 'journal.jsonl'))) {
+    return { ok: true, workDir, reconciled: true };
+  }
   const script = path.join(pluginRoot, 'scripts', 'work-engine.cjs');
   const task = `${node.title} (goal: ${objective || 'n/a'}; dispatched item ${node.id})`;
   const res = spawnSync(
@@ -343,7 +535,16 @@ function initChild({ pluginRoot, workRoot, node, objective }) {
   if (res.status !== 0) {
     return { ok: false, code: 'CHILD_INIT_FAILED', message: (res.stderr || res.stdout || '').trim() || `exit ${res.status}` };
   }
-  return { ok: true, workDir: path.join(workRoot, '.worklogs', node.work_id) };
+  if (engine) {
+    const state = readJsonOrNull(path.join(workDir, 'state.json'));
+    if (state) {
+      state.executor = { ...(state.executor || {}), engine };
+      state.pipeline = { ...(state.pipeline || {}), engine_version: engine.version, state_machine_digests: engine.state_machine_digests };
+      const snapshot = commitState(workDir, state, { type: 'init', expectCurrent: state.current_state });
+      fs.writeFileSync(path.join(workDir, 'state.json'), `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+    }
+  }
+  return { ok: true, workDir };
 }
 
 function refuse(goalDir, goal, actor, code, message, extra = {}) {
@@ -374,21 +575,80 @@ function start(opts) {
   const goalDir = path.resolve(opts.goalDir);
   const pluginRoot = opts.pluginRoot || getDefaultPluginRoot();
   if (!opts.actor) return { ok: false, code: 'MISSING_ACTOR', message: 'dispatch start requires --actor' };
+  const actor = opts.actor;
+
   const loaded = loadForDispatch(goalDir);
   if (!loaded.ok) return loaded;
   const goal = loaded.goal;
   const p = goal.dispatch && goal.dispatch.plan;
   if (!p) return { ok: false, code: 'NO_PLAN', message: 'no dispatch plan; run `dispatch plan` first' };
-  const actor = opts.actor;
-
+  const restartApproval = goal.dispatch && goal.dispatch.restart_approvals
+    && goal.dispatch.restart_approvals[opts.item || ''];
+  if (goal.dispatch && goal.dispatch.cancelled_epoch && !(restartApproval && restartApproval.item_hash === (p.nodes.find((n) => n.id === opts.item) || {}).item_hash)) {
+    return refuse(goalDir, goal, actor, 'CHILD_CANCELLED', 'dispatch was cancelled; a new user approval bound to the item hash is required', { item: opts.item || null });
+  }
   if (!STARTABLE_GOAL_STATES.has(goal.current_state)) {
     return refuse(goalDir, goal, actor, 'GOAL_STATE', `children start only in goal-execute; goal is in ${goal.current_state}`, { item: opts.item || null });
   }
-  const statuses = nodeStatuses(goalDir, p);
-  const open = p.order.filter((id) => ['active', 'interrupted', 'corrupt'].includes(statuses.get(id).status));
-  if (open.length) {
-    return refuse(goalDir, goal, actor, 'DISPATCH_BUSY', `child ${open[0]} is still ${statuses.get(open[0]).status}; one active child at a time`, { item: opts.item || null, open });
+
+  // Reconcile a write-ahead start left behind by a crash. The child init is
+  // idempotent at the work-id level, so this produces one child directory and
+  // one dispatch.started event on the next invocation.
+  const starting = (goal.children || []).find((c) => c.status === 'starting');
+  if (starting) {
+    const node = p.nodes.find((n) => n.id === starting.item_id);
+    if (!node) return { ok: false, code: 'PLAN_INVALID', message: `starting item ${starting.item_id} is not in the plan` };
+    if (backoffActive(starting.not_before)) {
+      return {
+        ok: false,
+        code: 'RETRY_BACKOFF',
+        message: `retry attempt not_before ${starting.not_before} has not elapsed`,
+        item: node.id,
+        not_before: starting.not_before,
+      };
+    }
+    const workId = starting.attempt_work_id || starting.work_id;
+    const init = initChild({
+      pluginRoot,
+      workRoot: workRootFor(goalDir),
+      node: { ...node, work_id: workId },
+      objective: goal.objective,
+      engine: goalEngineVersion(pluginRoot),
+    });
+    if (!init.ok) return refuse(goalDir, goal, actor, init.code, init.message, { item: node.id });
+    if (init.reconciled) {
+      const pin = enginePinMismatch(init.workDir, pluginRoot);
+      if (!pin.ok) return refuse(goalDir, goal, actor, pin.code, pin.message, {
+        item: node.id, pinned: pin.pinned || null, running: pin.running || null,
+      });
+      if (pin.missing) {
+        const state = readJsonOrNull(path.join(init.workDir, 'state.json'));
+        if (state) {
+          const engine = pin.running;
+          state.executor = { ...(state.executor || {}), engine };
+          state.pipeline = { ...(state.pipeline || {}), engine_version: engine.version, state_machine_digests: engine.state_machine_digests };
+          const snapshot = commitState(init.workDir, state, { type: 'init', expectCurrent: state.current_state });
+          fs.writeFileSync(path.join(init.workDir, 'state.json'), `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+        }
+      }
+    }
+    const reconciled = mutateGoal(goalDir, actor, {
+      decision: 'started',
+      item: node.id,
+      work_id: workId,
+      attempt: starting.attempt || 1,
+      reconciled: true,
+      track: node.track,
+      role: node.role,
+      reviewers: node.reviewers,
+    }, (current) => {
+      const child = current.children.find((c) => c.item_id === node.id && c.attempt_work_id === workId);
+      if (child) Object.assign(child, { status: 'started', started_at: child.started_at || new Date().toISOString() });
+    });
+    return { ok: true, item: node.id, work_id: workId, workDir: init.workDir, track: node.track, role: node.role, reviewers: node.reviewers, goal: reconciled.snapshot };
   }
+
+  const statuses = nodeStatusesWithGoal(goalDir, p, goal);
   let id = opts.item;
   if (id) {
     if (!p.nodes.some((n) => n.id === id)) {
@@ -397,34 +657,95 @@ function start(opts) {
   } else {
     id = p.order.find((x) => statuses.get(x).status === 'ready');
     if (!id) {
-      const done = p.order.every((x) => statuses.get(x).status === 'completed');
+      const open = p.order.filter((x) => ['active', 'interrupted', 'corrupt', 'starting'].includes(statuses.get(x).status));
+      if (open.length) {
+        return refuse(goalDir, goal, actor, 'DISPATCH_BUSY', `max_parallel ${maxParallel(goal)} has active children`, { item: null, open });
+      }
+      const done = p.order.every((x) => ['completed', 'failed', 'escalated', 'gate'].includes(statuses.get(x).status));
       return refuse(goalDir, goal, actor, done ? 'DISPATCH_DONE' : 'DISPATCH_NOTHING_READY',
-        done ? 'every planned child is completed' : 'no planned child is ready', { item: null });
+        done ? 'every planned child is completed or terminal' : 'no planned child is ready', { item: null });
     }
   }
   const s = statuses.get(id);
+  const open = p.order.filter((x) => ['active', 'interrupted', 'corrupt', 'starting'].includes(statuses.get(x).status));
+  if (maxParallel(goal) === 1 && open.length) {
+    return refuse(goalDir, goal, actor, 'DISPATCH_BUSY', `max_parallel ${maxParallel(goal)} has active children`, { item: id, open });
+  }
   if (s.status === 'blocked') {
     return refuse(goalDir, goal, actor, 'DISPATCH_BLOCKED', `item ${id} waits on ${s.waiting_on.join(', ')} to reach completed`, { item: id, waiting_on: s.waiting_on });
   }
-  if (s.status !== 'ready') {
+  if (open.length >= maxParallel(goal)) {
+    return refuse(goalDir, goal, actor, 'DISPATCH_BUSY', `max_parallel ${maxParallel(goal)} reached`, { item: id, open });
+  }
+  if (s.status !== 'ready' && s.status !== 'cancelled') {
     return refuse(goalDir, goal, actor, 'DISPATCH_ALREADY_STARTED', `item ${id} child is already ${s.status}`, { item: id });
   }
   const budget = assertGoalBudget(goal);
   if (!budget.ok) return refuse(goalDir, goal, actor, budget.code, budget.message, { item: id });
 
   const node = p.nodes.find((n) => n.id === id);
-  const init = initChild({ pluginRoot, workRoot: workRootFor(goalDir), node, objective: goal.objective });
-  if (!init.ok) return refuse(goalDir, goal, actor, init.code, init.message, { item: id });
-  upsertChild(goal, node, { status: 'started', started_at: new Date().toISOString() });
-  const { snapshot } = recordDecision(goalDir, goal, {
+  const prior = latestChild(goal, id);
+  const restarting = s.status === 'cancelled';
+  if (restarting && !(restartApproval && restartApproval.item_hash === node.item_hash)) {
+    return refuse(goalDir, goal, actor, 'CHILD_CANCELLED', 'cancelled child requires a new user approval', { item: id });
+  }
+  const attempt = restarting ? Number(prior.attempt || 1) + 1 : 1;
+  const workId = attemptWorkId(node.work_id, attempt);
+  const engine = goalEngineVersion(pluginRoot);
+  const effectiveNode = { ...node, work_id: workId };
+  const writeAhead = mutateGoal(goalDir, actor, {
+    decision: 'starting',
+    item: id,
+    work_id: workId,
+    attempt,
+    item_hash: node.item_hash,
+    engine,
+  }, (current) => {
+    current.executor = { ...(current.executor || {}), engine };
+    upsertChild(current, effectiveNode, {
+      status: 'starting',
+      attempt,
+      attempt_work_id: workId,
+      item_hash: node.item_hash,
+      engine,
+      started_at: new Date().toISOString(),
+      cost_usd: Number(node.cost_usd || node.estimated_cost_usd || 0),
+    });
+    current.budget.cost_used = (current.budget.cost_used || 0) + Number(node.cost_usd || node.estimated_cost_usd || 0);
+  });
+  if (!writeAhead.ok) return writeAhead;
+
+  const init = initChild({
+    pluginRoot,
+    workRoot: workRootFor(goalDir),
+    node: { ...node, work_id: workId },
+    objective: goal.objective,
+    engine,
+  });
+  if (!init.ok) return { ok: false, code: init.code, message: init.message, item: id, starting: true };
+  const started = mutateGoal(goalDir, actor, {
     decision: 'started',
     item: id,
-    work_id: node.work_id,
+    work_id: workId,
+    attempt,
+    item_hash: node.item_hash,
     track: node.track,
     role: node.role,
     reviewers: node.reviewers,
-  }, actor);
-  return { ok: true, item: id, work_id: node.work_id, workDir: init.workDir, track: node.track, role: node.role, reviewers: node.reviewers, goal: snapshot };
+  }, (current) => {
+    const child = current.children.find((c) => c.item_id === id && c.attempt_work_id === workId);
+    if (child) child.status = 'started';
+  });
+  return {
+    ok: true,
+    item: id,
+    work_id: workId,
+    workDir: init.workDir,
+    track: node.track,
+    role: node.role,
+    reviewers: node.reviewers,
+    goal: started.snapshot,
+  };
 }
 
 /**
@@ -452,12 +773,13 @@ function resume(opts) {
   if (s.status === 'corrupt') {
     return refuse(goalDir, goal, actor, 'INTEGRITY_FAILED', `child ${node.work_id}: ${s.message}`, { item: node.id });
   }
-  if (s.status === 'completed' || s.status === 'failed' || s.status === 'escalated') {
+  if (s.status === 'completed' || s.status === 'failed' || s.status === 'escalated' || s.status === 'gate') {
     return refuse(goalDir, goal, actor, 'DISPATCH_NOTHING_TO_RESUME',
       `child ${node.work_id} is ${s.status} (${s.current_state}); ${s.status === 'completed' ? 'nothing to resume' : 'a human decides the next step'}`,
       { item: node.id });
   }
 
+  const pluginRoot = opts.pluginRoot || getDefaultPluginRoot();
   let recovered = false;
   let current = s.current_state;
   if (s.status === 'interrupted') {
@@ -465,6 +787,25 @@ function resume(opts) {
     if (!r.ok) return refuse(goalDir, goal, actor, r.code, r.message, { item: node.id });
     recovered = true;
     current = r.state.current_state;
+  }
+  const pin = enginePinMismatch(workDir, pluginRoot);
+  if (!pin.ok) {
+    return refuse(goalDir, goal, actor, pin.code, pin.message, {
+      item: node.id, pinned: pin.pinned || null, running: pin.running || null,
+    });
+  }
+  if (pin.missing) {
+    const state = readJsonOrNull(path.join(workDir, 'state.json'));
+    if (state) {
+      state.executor = { ...(state.executor || {}), engine: pin.running };
+      state.pipeline = {
+        ...(state.pipeline || {}),
+        engine_version: pin.running.version,
+        state_machine_digests: pin.running.state_machine_digests,
+      };
+      const snapshot = commitState(workDir, state, { type: 'transition', expectCurrent: state.current_state });
+      fs.writeFileSync(path.join(workDir, 'state.json'), `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+    }
   }
   upsertChild(goal, node, { status: 'started', resumed_at: new Date().toISOString() });
   const { snapshot } = recordDecision(goalDir, goal, {
@@ -476,6 +817,179 @@ function resume(opts) {
     reason: s.reason || null,
   }, actor);
   return { ok: true, item: node.id, work_id: node.work_id, workDir, recovered, current_state: current, goal: snapshot };
+}
+
+function cancel(opts) {
+  const goalDir = path.resolve(opts.goalDir);
+  if (!opts.actor) return { ok: false, code: 'MISSING_ACTOR', message: 'dispatch cancel requires --actor' };
+  const loaded = loadForDispatch(goalDir);
+  if (!loaded.ok) return loaded;
+  const p = loaded.goal.dispatch && loaded.goal.dispatch.plan;
+  if (!p) return { ok: false, code: 'NO_PLAN', message: 'no dispatch plan; run `dispatch plan` first' };
+  if (opts.item && !p.nodes.some((n) => n.id === opts.item)) {
+    return { ok: false, code: 'DISPATCH_UNKNOWN_ITEM', message: `item ${opts.item} is not in the dispatch plan` };
+  }
+  // Item-scoped cancel marks only that child and does not bump the global epoch
+  // (so siblings can still start). Whole-dispatch cancel bumps cancelled_epoch.
+  const result = mutateGoal(goalDir, opts.actor, {
+    decision: 'cancelled',
+    item: opts.item || null,
+    reason: opts.reason || 'cooperative cancellation',
+    scope: opts.item ? 'item' : 'dispatch',
+  }, (goal) => {
+    if (!opts.item) {
+      goal.dispatch.cancelled_epoch = (goal.dispatch.cancelled_epoch || 0) + 1;
+      goal.dispatch.cancelled_at = new Date().toISOString();
+    }
+    for (const child of goal.children || []) {
+      if (opts.item && child.item_id !== opts.item) continue;
+      if (child.status === 'starting' || child.status === 'started') child.status = 'cancelled';
+    }
+  });
+  return result.ok
+    ? {
+      ok: true,
+      epoch: result.snapshot.dispatch.cancelled_epoch || 0,
+      item: opts.item || null,
+      goal: result.snapshot,
+    }
+    : result;
+}
+
+function approveRestart(opts) {
+  const goalDir = path.resolve(opts.goalDir);
+  if (!opts.identity || typeof opts.identity.actor !== 'string' || !opts.identity.actor.startsWith('user:')) {
+    return { ok: false, code: 'NO_IDENTITY', message: 'restart approval needs a user: identity' };
+  }
+  const loaded = loadForDispatch(goalDir);
+  if (!loaded.ok) return loaded;
+  const plan = loaded.goal.dispatch && loaded.goal.dispatch.plan;
+  const node = plan && plan.nodes.find((n) => n.id === opts.item);
+  if (!node) return { ok: false, code: 'DISPATCH_UNKNOWN_ITEM', message: `item ${opts.item} is not in the dispatch plan` };
+  const result = mutateGoal(goalDir, opts.identity.actor, {
+    decision: 'restart-approved',
+    item: node.id,
+    item_hash: node.item_hash,
+  }, (goal, entry) => {
+    goal.dispatch.restart_approvals = goal.dispatch.restart_approvals || {};
+    goal.dispatch.restart_approvals[node.id] = {
+      actor: entry.actor,
+      at: entry.at,
+      item_hash: node.item_hash,
+    };
+  });
+  return result.ok ? { ok: true, item: node.id, goal: result.snapshot } : result;
+}
+
+function retryableFailure(state) {
+  const code = state && (
+    state.failure_code
+    || (state.failure && state.failure.code)
+    || (state.pipeline && state.pipeline.failure_code)
+  );
+  if (state && state.failure && state.failure.retryable === true) return true;
+  if (state && state.pipeline && state.pipeline.retryable === true) return true;
+  return new Set(['NETWORK_ERROR', 'TIMEOUT', 'EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT']).has(code);
+}
+
+function retry(opts) {
+  const goalDir = path.resolve(opts.goalDir);
+  if (!opts.actor) return { ok: false, code: 'MISSING_ACTOR', message: 'dispatch retry requires --actor' };
+  const loaded = loadForDispatch(goalDir);
+  if (!loaded.ok) return loaded;
+  const goal = loaded.goal;
+  const p = goal.dispatch && goal.dispatch.plan;
+  const node = p && p.nodes.find((n) => n.id === opts.item);
+  if (!node) return { ok: false, code: 'DISPATCH_UNKNOWN_ITEM', message: `item ${opts.item} is not in the dispatch plan` };
+  const current = latestChild(goal, node.id);
+  if (!current) return { ok: false, code: 'DISPATCH_NOT_STARTED', message: `item ${node.id} has no failed attempt` };
+  const currentDir = path.join(workRootFor(goalDir), '.worklogs', current.attempt_work_id || current.work_id);
+  const state = readJsonOrNull(path.join(currentDir, 'state.json'));
+  const live = childStatus(currentDir);
+  if (live.status !== 'failed' || !state || state.current_state !== 'pipeline-failed') {
+    return { ok: false, code: 'RETRY_NOT_ALLOWED', message: 'only pipeline-failed children can be retried' };
+  }
+  if (!retryableFailure(state)) return { ok: false, code: 'RETRY_NOT_ALLOWED', message: 'failure code is not classified retryable' };
+  const attempt = Number(current.attempt || 1) + 1;
+  if (attempt > maxAttempts(goal)) return { ok: false, code: 'MAX_ATTEMPTS', message: `max_attempts ${maxAttempts(goal)} reached` };
+  const statuses = nodeStatusesWithGoal(goalDir, p, goal);
+  const open = p.order.filter((id) => ['active', 'interrupted', 'corrupt', 'starting'].includes(statuses.get(id).status));
+  if (open.length >= maxParallel(goal)) return { ok: false, code: 'DISPATCH_BUSY', message: `max_parallel ${maxParallel(goal)} reached` };
+  const workId = attemptWorkId(node.work_id, attempt);
+  const notBefore = new Date(Date.now() + retryBackoffMs(attempt)).toISOString();
+  const writeAhead = mutateGoal(goalDir, opts.actor, {
+    decision: 'starting',
+    item: node.id,
+    work_id: workId,
+    attempt,
+    item_hash: node.item_hash,
+    retry_of: current.attempt_work_id || current.work_id,
+    not_before: notBefore,
+  }, (currentGoal) => {
+    upsertChild(currentGoal, { ...node, work_id: workId }, {
+      status: 'starting',
+      attempt,
+      attempt_work_id: workId,
+      item_hash: node.item_hash,
+      retry_of: current.attempt_work_id || current.work_id,
+      not_before: notBefore,
+      cost_usd: Number(node.cost_usd || node.estimated_cost_usd || 0),
+    });
+    currentGoal.budget.cost_used = (currentGoal.budget.cost_used || 0) + Number(node.cost_usd || node.estimated_cost_usd || 0);
+  });
+  if (!writeAhead.ok) return writeAhead;
+  // ADR-014 §6: not_before is enforced on the *next* start/reconcile if this
+  // process crashes between write-ahead and init. Same-invocation retry proceeds.
+  const init = initChild({
+    pluginRoot: opts.pluginRoot || getDefaultPluginRoot(),
+    workRoot: workRootFor(goalDir),
+    node: { ...node, work_id: workId },
+    objective: goal.objective,
+    engine: goalEngineVersion(opts.pluginRoot || getDefaultPluginRoot()),
+  });
+  if (!init.ok) return { ok: false, code: init.code, message: init.message, starting: true };
+  const started = mutateGoal(goalDir, opts.actor, {
+    decision: 'started',
+    item: node.id,
+    work_id: workId,
+    attempt,
+    retry_of: current.attempt_work_id || current.work_id,
+  }, (currentGoal) => {
+    const child = latestChild(currentGoal, node.id);
+    if (child) child.status = 'started';
+  });
+  return started.ok ? { ok: true, item: node.id, work_id: workId, attempt, workDir: init.workDir, goal: started.snapshot } : started;
+}
+
+/**
+ * Decompose a parent into sub-items that enter discovery.queue unapproved
+ * (ADR-014 §9). Each sub-item gets its own item hash; plan/start refuse them
+ * until a human approveItems call.
+ */
+function decompose(opts) {
+  const goalDir = path.resolve(opts.goalDir);
+  if (!opts.actor) return { ok: false, code: 'MISSING_ACTOR', message: 'dispatch decompose requires --actor' };
+  const items = Array.isArray(opts.items) ? opts.items : [];
+  if (!items.length) return { ok: false, code: 'MISSING_ITEMS', message: 'dispatch decompose requires items[]' };
+  const created = [];
+  for (const raw of items) {
+    const r = enqueue({
+      goalDir,
+      actor: opts.actor,
+      id: raw.id,
+      title: raw.title || raw.id,
+      type: raw.type || 'docs',
+      dependsOn: raw.dependsOn || raw.depends_on || (opts.parent ? [opts.parent] : []),
+      paths: raw.paths || [],
+      task: raw.task,
+    });
+    if (!r.ok) return r;
+    if (isApproved(r.item)) {
+      return { ok: false, code: 'DECOMPOSE_APPROVED', message: `decomposed item ${r.item.id} must enter unapproved` };
+    }
+    created.push({ id: r.item.id, item_hash: itemHash(r.item), approved: false });
+  }
+  return { ok: true, parent: opts.parent || null, items: created };
 }
 
 /**
@@ -553,10 +1067,18 @@ module.exports = {
   planDispatch,
   childWorkId,
   childStatus,
+  goalJournalStatuses,
+  retryBackoffMs,
+  goalEngineVersion,
+  enginePinMismatch,
   plan: guarded(plan),
   status: guarded(status),
   start: guarded(start),
   resume: guarded(resume),
+  cancel: guarded(cancel),
+  retry: guarded(retry),
+  approveRestart: guarded(approveRestart),
   enqueue: guarded(enqueue),
+  decompose: guarded(decompose),
   approveItems: guarded(approveItems),
 };

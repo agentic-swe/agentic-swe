@@ -5,6 +5,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { redactSecrets, distillSessionChunk, upsertTypedNodes } = require('./session-capture.cjs');
 const { makeChunkId } = require('./chunk-split.cjs');
+const {
+  createMemoryService,
+  writeIngestChunkToDb,
+} = require('./memory-service.cjs');
+const { buildIngestProvenance } = require('./provenance.cjs');
+const { mapLegacyWorkId } = require('./taxonomy.cjs');
 
 /**
  * Compact one Cursor/Claude tool_use part for memory (no file bodies, no secrets-heavy dumps).
@@ -124,32 +130,52 @@ function findJsonlFiles(dir) {
 }
 
 /**
- * Insert session chunk into chunks table.
+ * Insert session chunk into chunks table (provenance required — ADR-012 / AE-030h1).
  * @param {*} db
- * @param {{ sessionId: string, turnIdx: number, role: string, body: string }} row
+ * @param {{
+ *   sessionId: string,
+ *   turnIdx: number,
+ *   role: string,
+ *   body: string,
+ *   sourcePath?: string,
+ *   ingestedAt?: string,
+ * }} row
  */
 function insertSessionChunk(db, row) {
   const body = redactSecrets(String(row.body || '')).redacted;
-  const chunkId = makeChunkId(
-    `.agentic-swe/sessions/${row.sessionId}.md`,
-    row.turnIdx,
-    row.turnIdx,
-    crypto.createHash('sha256').update(body).digest('hex')
-  );
-  const stmt = db.prepare(
-    `INSERT OR REPLACE INTO chunks (chunk_id, path, work_id, start_line, end_line, content_sha256, body)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  );
-  stmt.run([
+  const sha = crypto.createHash('sha256').update(body).digest('hex');
+  const relPath = `.agentic-swe/sessions/${row.sessionId}.md`;
+  const chunkId = makeChunkId(relPath, row.turnIdx, row.turnIdx, sha);
+  const workId = `session:${row.sessionId}`;
+  const scope = mapLegacyWorkId(workId);
+  const originRef = row.sourcePath
+    ? String(row.sourcePath)
+    : `session:${row.sessionId}:turn:${row.turnIdx}`;
+  const provenance = buildIngestProvenance({
+    source: 'session-ingest',
+    originPathOrEvent: originRef,
+    actor: 'system:session-ingest',
+    sourceHash: sha,
+    ingestedAt: row.ingestedAt || new Date().toISOString(),
+  });
+  writeIngestChunkToDb(db, {
     chunkId,
-    `.agentic-swe/sessions/${row.sessionId}.md`,
-    `session:${row.sessionId}`,
-    row.turnIdx,
-    row.turnIdx,
-    crypto.createHash('sha256').update(body).digest('hex'),
+    path: relPath,
+    workId,
+    scope,
     body,
-  ]);
-  stmt.free();
+    startLine: row.turnIdx,
+    endLine: row.turnIdx,
+    contentSha256: sha,
+    recordJson: JSON.stringify({
+      id: chunkId,
+      scope,
+      provenance,
+      trust: 'untrusted',
+      redaction: { applied: true, ruleset: 'redact.cjs', hits: 0 },
+      role: row.role != null ? String(row.role) : undefined,
+    }),
+  });
 }
 
 /**
@@ -157,57 +183,84 @@ function insertSessionChunk(db, row) {
  * @param {{ projectRoot: string, pluginRoot: string, transcriptPaths: string[], maxFiles?: number }} opts
  */
 async function ingestTranscripts(opts) {
-  const { openOrCreateDatabase, persistDatabase, closeDatabase, ensureChunksSchema } = require('./graph-store.cjs');
-  const { loadMergedMemoryConfig, sqlitePathForProject } = require('./config.cjs');
-
   const projectRoot = path.resolve(opts.projectRoot);
   const pluginRoot = path.resolve(opts.pluginRoot);
-  const merged = loadMergedMemoryConfig(pluginRoot, projectRoot);
-  const sqlitePath = sqlitePathForProject(merged, projectRoot);
 
   const files = (opts.transcriptPaths || []).slice(0, opts.maxFiles || 50);
   let nodes = 0;
   let chunks = 0;
   let redactionHits = 0;
   let blocked = 0;
+  let sqlitePath = null;
 
-  const { db } = await openOrCreateDatabase(sqlitePath);
+  const svc = createMemoryService({ pluginRoot, projectRoot });
+  const ingestedAt = new Date().toISOString();
   try {
-    ensureChunksSchema(db);
-    for (const file of files) {
-      const { sessionId, turns } = parseTranscriptFile(file);
-      for (let i = 0; i < turns.length; i++) {
-        const t = turns[i];
-        const { redacted, hits } = redactSecrets(t.text);
-        redactionHits += hits;
-        if (hits > 0 && redacted.trim().length < 40) {
-          blocked++;
-          continue;
+    await svc.withProjectDb(async (db, ctx) => {
+      sqlitePath = ctx.sqlitePath;
+      for (const file of files) {
+        const { sessionId, turns } = parseTranscriptFile(file);
+        for (let i = 0; i < turns.length; i++) {
+          const t = turns[i];
+          const { redacted, hits } = redactSecrets(t.text);
+          redactionHits += hits;
+          if (hits > 0 && redacted.trim().length < 40) {
+            blocked++;
+            continue;
+          }
+          insertSessionChunk(db, {
+            sessionId,
+            turnIdx: i + 1,
+            role: t.role,
+            body: redacted.slice(0, 8000),
+            sourcePath: file,
+            ingestedAt,
+          });
+          chunks++;
+          const distilled = distillSessionChunk({
+            text: redacted,
+            workId: `session:${sessionId}`,
+            source: file,
+          });
+          if (!distilled.blocked && distilled.nodes.length) {
+            const distilledWithProv = distilled.nodes.map((n) => ({
+              ...n,
+              provenance: buildIngestProvenance({
+                source: 'session-ingest',
+                originPathOrEvent: `${file}#turn:${i + 1}#${n.id}`,
+                actor: 'system:session-ingest',
+                sourceHash: crypto
+                  .createHash('sha256')
+                  .update(String(n.body || n.id))
+                  .digest('hex'),
+                ingestedAt,
+              }),
+            }));
+            upsertTypedNodes(db, distilledWithProv);
+            nodes += distilled.nodes.length;
+          }
         }
-        insertSessionChunk(db, { sessionId, turnIdx: i + 1, role: t.role, body: redacted.slice(0, 8000) });
-        chunks++;
-        const distilled = distillSessionChunk({
-          text: redacted,
-          workId: `session:${sessionId}`,
-          source: file,
-        });
-        if (!distilled.blocked && distilled.nodes.length) {
-          upsertTypedNodes(db, distilled.nodes);
-          nodes += distilled.nodes.length;
-        }
+        const sessionBody = `Ingested ${turns.length} turns from ${file}`;
+        const sessionNode = {
+          id: `session:${sessionId}`,
+          kind: 'session',
+          label: path.basename(file),
+          body: sessionBody,
+          provenance: buildIngestProvenance({
+            source: 'session-ingest',
+            originPathOrEvent: file,
+            actor: 'system:session-ingest',
+            sourceHash: crypto.createHash('sha256').update(sessionBody).digest('hex'),
+            ingestedAt,
+          }),
+        };
+        upsertTypedNodes(db, [sessionNode]);
+        nodes++;
       }
-      const sessionNode = {
-        id: `session:${sessionId}`,
-        kind: 'session',
-        label: path.basename(file),
-        body: `Ingested ${turns.length} turns from ${file}`,
-      };
-      upsertTypedNodes(db, [sessionNode]);
-      nodes++;
-    }
-    persistDatabase(db, sqlitePath);
+      await ctx.store.persist();
+    });
   } finally {
-    closeDatabase(db);
+    await svc.close();
   }
 
   return { ok: true, sqlitePath, files: files.length, chunks, nodes, redactionHits, blocked };

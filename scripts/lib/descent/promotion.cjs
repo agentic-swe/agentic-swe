@@ -6,8 +6,26 @@ const { annotateTrust, promoteTrust } = require('../memory/trust.cjs');
 const { DEFAULT_STORE, loadStore, saveStore } = require('../memory/procedure-store.cjs');
 
 /**
- * @typedef {{ fingerprint: string, tier: string, procedure: object, failures: number, promoted_at?: string, human_approved?: boolean }} ProcedureRecord
+ * @typedef {{ fingerprint: string, tier: string, procedure: object, failures: number, promoted_at?: string, human_approved?: boolean, auto_confirmed?: boolean }} ProcedureRecord
  */
+
+/**
+ * AE-R04 / AE-031b: auto L0 confirmation is never human approval.
+ * Trusted learning and replay gates must not treat auto_confirmed as human_approved.
+ * @param {ProcedureRecord|object} record
+ * @returns {boolean}
+ */
+function isHumanApprovedProcedure(record) {
+  return Boolean(record && record.human_approved === true);
+}
+
+/**
+ * @param {ProcedureRecord|object} record
+ * @returns {boolean}
+ */
+function isAutoConfirmedOnly(record) {
+  return Boolean(record && record.auto_confirmed === true && record.human_approved !== true);
+}
 
 /**
  * Promotion pipeline: L3 → L1 candidate → L0 after eval + human approval.
@@ -18,13 +36,18 @@ function promoteOrDemote(opts) {
   const data = loadStore(opts.projectRoot);
   let rec = data.procedures.find((p) => p.fingerprint === opts.fingerprint);
   if (!rec) {
+    // AE-R1: never silently default to 'manual'; descent-created records use an
+    // explicit system source (caller may override via opts.source).
+    const createSource = opts.source != null && String(opts.source).trim() !== ''
+      ? String(opts.source).trim()
+      : 'descent-promotion';
     rec = annotateTrust({
       fingerprint: opts.fingerprint,
       tier: 'L1',
       procedure: opts.procedure,
       failures: 0,
       eval_status: 'unevaluated',
-      source: opts.source,
+      source: createSource,
       scope: opts.scope,
       external: opts.external,
     }, new Date().toISOString());
@@ -106,10 +129,14 @@ function importExternalProcedure(opts) {
     rec = { fingerprint: opts.fingerprint, tier: 'L1', procedure: opts.procedure, failures: 0, eval_status: 'unevaluated' };
     data.procedures.push(rec);
   }
+  // AE-R1: explicit non-manual source (caller override or 'external-import').
+  const importSource = opts.source != null && String(opts.source).trim() !== ''
+    ? String(opts.source).trim()
+    : 'external-import';
   const annotated = annotateTrust({
     ...rec,
     procedure: opts.procedure || rec.procedure,
-    source: opts.source || 'external-import',
+    source: importSource,
     scope: opts.scope,
     external: true,
     promoted: false,
@@ -198,6 +225,8 @@ module.exports = {
   promoteRecordTrust,
   approveProcedure,
   migrateUnattestedApprovals,
+  isHumanApprovedProcedure,
+  isAutoConfirmedOnly,
   DEFAULT_STORE,
   APPROVAL_LOG,
 };

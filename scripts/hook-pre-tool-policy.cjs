@@ -106,49 +106,93 @@ function main() {
 
   let verdict = null;
   let summary = '';
+  const track = state && state.pipeline ? state.pipeline.track : null;
   try {
     const { resolvePolicyChecked } = require('./lib/policy/merge.cjs');
-    const { evaluateToolCall, summarizeInput } = require('./lib/policy/runtime.cjs');
+    const { summarizeInput } = require('./lib/policy/runtime.cjs');
+    const { evaluate } = require('./lib/policy/pdp.cjs');
+    const roles = require('./lib/policy/roles.cjs');
     const resolved = resolvePolicyChecked(projectRoot, packRoot);
     errors.push(...resolved.errors);
-    if (toolName) {
-      verdict = evaluateToolCall({
-        policy: resolved.policy,
-        toolName,
-        toolInput: normalized.toolInput,
-        state: currentState,
-      });
-      summary = summarizeInput(toolName, normalized.toolInput);
-      for (const w of verdict.warnings) process.stderr.write(`agentic-swe policy: ${w}\n`);
-    }
-  } catch (e) {
-    errors.push(String(e && e.message ? e.message : e));
-  }
 
-  if (toolName && verdict && verdict.decision !== 'deny') {
+    let loadedRoles = { roles: new Map(), errors: [] };
+    let actor = { role: null, agentType: null };
+    let authorized = new Set();
     try {
-      const roles = require('./lib/policy/roles.cjs');
-      const loaded = roles.loadRoles(process.env.AGENTIC_SWE_ROLES_DIR || undefined);
-      errors.push(...loaded.errors);
-      const actor = roles.resolveActor({
-        roles: loaded.roles,
+      loadedRoles = roles.loadRoles(process.env.AGENTIC_SWE_ROLES_DIR || undefined);
+      errors.push(...loadedRoles.errors);
+      actor = roles.resolveActor({
+        roles: loadedRoles.roles,
         agentType: input && input.agent_type,
         hasWorkItem: Boolean(workDir),
       });
       if (actor.error) errors.push(actor.error);
       const auth = roles.readAuthorizations(workDir);
       if (auth.error) errors.push(auth.error);
-      const roleVerdict = roles.evaluateRoleCall({
-        roles: loaded.roles,
-        actor,
-        toolName,
-        toolInput: normalized.toolInput,
-        authorized: auth.actions,
-      });
-      if (roleVerdict.decision === 'deny') verdict = { ...verdict, ...roleVerdict };
+      authorized = auth.actions;
     } catch (e) {
       errors.push(`role check failed (${e && e.message ? e.message : e})`);
     }
+
+    if (toolName) {
+      // Still evaluate when some policy sources are broken (partial merge), matching
+      // pre-AE-022 behavior; source errors are handled below via fail-mode.
+      const pdp = evaluate({
+        policy: resolved.policy,
+        toolName,
+        toolInput: normalized.toolInput,
+        state: currentState,
+        track,
+        mode: state && state.mode ? state.mode : null,
+        workDir,
+        roles: loadedRoles.roles,
+        actor,
+        authorized,
+        pinned_digest: process.env.AGENTIC_SWE_POLICY_DIGEST || null,
+      });
+      summary = pdp.input_summary || summarizeInput(toolName, normalized.toolInput);
+      for (const w of pdp.warnings || []) process.stderr.write(`agentic-swe policy: ${w}\n`);
+      // AE-039b: require_approval pauses for a human artifact instead of a silent deny-map.
+      let decision = pdp.decision;
+      let reason = pdp.reason;
+      if (pdp.decision === 'require_approval') {
+        const { resolveRequireApproval } = require('./lib/approval/policy-pause.cjs');
+        const gate = resolveRequireApproval({ workDir, toolName, decision: pdp });
+        if (gate.resumed) {
+          decision = 'allow';
+          reason = gate.reason;
+        } else {
+          decision = 'deny';
+          reason = gate.reason;
+        }
+      }
+      // Legacy shape for audit/host messages (rule vs rule_id).
+      verdict = {
+        decision,
+        rule: pdp.rule_id,
+        reason,
+        warnings: pdp.warnings || [],
+        pdp,
+      };
+      if (!pdp.critical_failure) {
+        try {
+          const { recordPolicyDecision } = require('./lib/policy/record-decision.cjs');
+          recordPolicyDecision({
+            workDir,
+            decision: pdp,
+            toolName,
+            state: currentState,
+            track,
+            toolInput: normalized.toolInput,
+            write_audit: false,
+          });
+        } catch (e) {
+          errors.push(`policy journal failed (${e && e.message ? e.message : e})`);
+        }
+      }
+    }
+  } catch (e) {
+    errors.push(String(e && e.message ? e.message : e));
   }
 
   const { formatAuditLine } = require('./lib/policy/runtime.cjs');
@@ -167,7 +211,7 @@ function main() {
       `${new Date().toISOString()} actor=agent action=tool_call_hook_error tool=${toolName || 'unknown'} decision=${decision} mode=${mode.closed ? 'fail-closed' : 'fail-open'} state=${currentState || 'none'} error="${msg.replace(/"/g, "'")}" | evidence: pre-tool policy hook`
     );
     if (mode.closed) finish('deny', `agentic-swe policy hook error (fail-closed: ${mode.why}): ${msg}`);
-    finish('allow', `agentic-swe policy hook error (fail-open: ${mode.why}; set policy.fail_closed in .agentic-swe/runtime.json to deny): ${msg}`);
+    finish('allow', `agentic-swe policy hook error (fail-open: ${mode.why}; cooperative opt-in only): ${msg}`);
   }
 
   appendAudit(workDir, formatAuditLine({ toolName, decision: 'allow', state: currentState, rule: undefined, input: summary }));

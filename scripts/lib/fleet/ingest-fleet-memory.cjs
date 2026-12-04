@@ -1,12 +1,19 @@
 'use strict';
 
+/**
+ * Fleet submission → maintainer team memory.
+ * AE-R2: chunk writes go through MemoryService.withProjectDb / writeIngestChunkToDb
+ * (no direct graph-store require outside scripts/lib/memory/).
+ */
+
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { openOrCreateDatabase, persistDatabase, closeDatabase, ensureChunksSchema } = require('../memory/graph-store.cjs');
-const { loadMergedMemoryConfig, sqlitePathForProject } = require('../memory/config.cjs');
+const { createMemoryService, writeIngestChunkToDb } = require('../memory/memory-service.cjs');
 const { upsertTypedNodes, redactSecrets } = require('../memory/session-capture.cjs');
 const { makeChunkId } = require('../memory/chunk-split.cjs');
+const { buildIngestProvenance } = require('../memory/provenance.cjs');
+const { mapLegacyWorkId } = require('../memory/taxonomy.cjs');
 
 function submissionDigest(submissionPath) {
   return crypto.createHash('sha256').update(fs.readFileSync(submissionPath)).digest('hex').slice(0, 12);
@@ -54,37 +61,60 @@ async function ingestFleetSubmissionMemory(opts) {
   const submission = opts.submission;
   const archivePath = path.resolve(opts.archivePath);
   const archiveRel = path.relative(pluginRoot, archivePath);
-  const merged = loadMergedMemoryConfig(pluginRoot, pluginRoot);
-  const sqlitePath = sqlitePathForProject(merged, pluginRoot);
   const body = redactSecrets(buildFleetMemoryBody(submission, archiveRel)).redacted;
   const digest = crypto.createHash('sha256').update(body).digest('hex').slice(0, 12);
   const chunkPath = `bench/results/fleet-submissions/${path.basename(archivePath)}#memory`;
 
-  const { db } = await openOrCreateDatabase(sqlitePath);
+  const svc = createMemoryService({ pluginRoot, projectRoot: pluginRoot });
   try {
-    ensureChunksSchema(db);
-    const chunkId = makeChunkId(chunkPath, 1, 1, body);
-    const sha = crypto.createHash('sha256').update(body).digest('hex');
-    const stmt = db.prepare(
-      `INSERT OR REPLACE INTO chunks (chunk_id, path, work_id, start_line, end_line, content_sha256, body)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    );
-    stmt.run([chunkId, chunkPath, 'team', 1, 1, sha, body]);
-    stmt.free();
-    upsertTypedNodes(db, [
-      {
-        id: `fleet:${digest}`,
-        kind: 'fleet-submission',
-        label: `fleet ${submission.fleet_evidence_class || 'independent'}: ${path.basename(submission.project_root || 'consumer')}`,
+    const sqlitePath = await svc.withProjectDb(async (db, ctx) => {
+      const chunkId = makeChunkId(chunkPath, 1, 1, body);
+      const sha = crypto.createHash('sha256').update(body).digest('hex');
+      const workId = 'team';
+      const scope = mapLegacyWorkId(workId);
+      const provenance = buildIngestProvenance({
+        source: 'fleet-ingest',
+        originPathOrEvent: archiveRel,
+        actor: 'system:fleet-ingest',
+        sourceHash: sha,
+      });
+      writeIngestChunkToDb(db, {
+        chunkId,
+        path: chunkPath,
+        workId,
+        scope,
         body,
-      },
-    ]);
-    persistDatabase(db, sqlitePath);
+        startLine: 1,
+        endLine: 1,
+        contentSha256: sha,
+        recordJson: JSON.stringify({
+          id: chunkId,
+          scope,
+          provenance,
+          trust: 'untrusted',
+          redaction: { applied: true, ruleset: 'redact.cjs', hits: 0 },
+        }),
+      });
+      upsertTypedNodes(db, [
+        {
+          id: `fleet:${digest}`,
+          kind: 'fleet-submission',
+          label: `fleet ${submission.fleet_evidence_class || 'independent'}: ${path.basename(submission.project_root || 'consumer')}`,
+          body,
+          provenance: buildIngestProvenance({
+            source: 'fleet-ingest',
+            originPathOrEvent: archiveRel,
+            actor: 'system:fleet-ingest',
+            sourceHash: sha,
+          }),
+        },
+      ]);
+      return ctx.sqlitePath;
+    });
+    return { ok: true, sqlitePath, chunk_path: chunkPath };
   } finally {
-    closeDatabase(db);
+    await svc.close();
   }
-
-  return { ok: true, sqlitePath, chunk_path: chunkPath };
 }
 
 function listArchiveSubmissionPaths(pluginRoot) {

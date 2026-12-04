@@ -24,7 +24,7 @@
     "orchestration"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "bin": {
     "agentic-swe": "bin/agentic-swe.cjs"
@@ -71,7 +71,10 @@
     "test:smoke": "bash test/smoke/run-smoke.sh",
     "test:llm": "node test/llm/run-llm-tests.cjs",
     "ci": "npm run verify && npm run version:check && npm test",
-    "verify": "node scripts/verify-sanity.js && node scripts/catalog-lint.cjs && node scripts/skill-lint.cjs && node scripts/generate-skills.cjs --check && node scripts/skill-eval.cjs run --all-skills && node scripts/model-conformance.cjs && node scripts/render-catalog-counts.cjs --check && node scripts/dependency-cycles.cjs",
+    "verify": "node scripts/verify-sanity.js && node scripts/catalog-lint.cjs && node scripts/skill-lint.cjs && node scripts/generate-skills.cjs --check && node scripts/skill-eval.cjs run --all-skills && node scripts/model-conformance.cjs && node scripts/render-catalog-counts.cjs --check && node scripts/dependency-cycles.cjs && node scripts/layer-lint.cjs && node scripts/shell-true-lint.cjs && node scripts/skill-contribution-validate.cjs --self-check",
+    "skill-contribution-validate": "node scripts/skill-contribution-validate.cjs",
+    "dco-check": "node scripts/dco-check.cjs",
+    "skill-external-publish": "node scripts/skill-external-publish.cjs",
     "catalog:lint": "node scripts/catalog-lint.cjs",
     "catalog:counts": "node scripts/render-catalog-counts.cjs",
     "catalog:route": "node scripts/catalog-route.cjs",
@@ -105,6 +108,7 @@
     "bench:corpus:regenerate": "node scripts/bench/build-corpus.cjs --regenerate && node scripts/bench/run.cjs validate --corpus",
     "bench:run": "node scripts/bench/run.cjs run --all && node scripts/bench/run.cjs run --corpus --out bench/results/baseline-$(date +%Y-%m-%d).json",
     "bench:compare": "node scripts/bench/compare.cjs",
+    "bench:holdout": "node scripts/bench/run-holdout.cjs",
     "bench:token-scorecard": "node scripts/bench/token-scorecard.cjs",
     "bench:warm-cold": "node scripts/bench/warm-cold.cjs",
     "bench:descent-holdout": "node scripts/bench/run-descent-holdout.cjs",
@@ -127,6 +131,7 @@
     "bench:fleet-submit-ingest-e2e": "node scripts/bench/run-fleet-submit-ingest-e2e.cjs",
     "bench:fleet-archives-dogfood": "node scripts/bench/run-fleet-archives-dogfood.cjs",
     "bench:fleet-scale-gate-fixture": "node scripts/bench/run-fleet-scale-gate-fixture.cjs",
+    "bench:skill-route": "node scripts/skill-route-bench.cjs",
     "fleet-learning-status": "node scripts/fleet-learning-status.cjs",
     "fleet-evidence-bundle": "node scripts/fleet-evidence-bundle.cjs",
     "fleet-onboard": "node scripts/fleet-onboard.cjs",
@@ -151,8 +156,7 @@
   },
   "dependencies": {
     "ajv": "^8.18.0",
-    "minimatch": "^9.0.9",
-    "sql.js": "^1.11.0"
+    "minimatch": "^9.0.9"
   },
   "overrides": {
     "minimatch": "^9.0.9",
