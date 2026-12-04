@@ -5,10 +5,13 @@
  * Usage:
  *   node scripts/skill-external-publish.cjs \
  *     --registry <dir> --source <skill-dir> \
- *     --actor <maintainer> --approval-ref <PR#|review-url> \
+ *     --actor <maintainer> --approval-ref <ref> \
  *     [--expected-digest <sha256>]
  *
- * Requires explicit human approval record. Does not create remote releases.
+ * <ref> is verified before publish (M3-F5): https://github.com/<owner>/<repo>/pull/<n>
+ * or <owner>/<repo>#<n> (must be merged; needs AGENTIC_SWE_GITHUB_TOKEN / GITHUB_TOKEN /
+ * GH_TOKEN), or work:<.worklogs/<id>> (human-approved, completed work item).
+ * Does not create remote releases.
  */
 'use strict';
 
@@ -21,7 +24,7 @@ function flagValue(argv, name) {
   return argv[idx + 1];
 }
 
-function main() {
+async function main() {
   const argv = process.argv.slice(2);
   const registryRoot = flagValue(argv, '--registry');
   const sourceDir = flagValue(argv, '--source');
@@ -47,7 +50,7 @@ function main() {
     opts.expectedDigest = expectedDigest;
   }
 
-  const result = publishExternalContribution(opts);
+  const result = await publishExternalContribution(opts);
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else if (result.ok) {
@@ -62,4 +65,7 @@ function main() {
   process.exit(result.ok ? 0 : 1);
 }
 
-main();
+main().catch((err) => {
+  console.error(`skill-external-publish: FAIL ${err && err.stack ? err.stack : err}`);
+  process.exit(1);
+});
