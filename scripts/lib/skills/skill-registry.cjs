@@ -10,10 +10,14 @@
  * Revocation list is local: skills-revocation.json under the registry root.
  * Update = publish a new semver; never mutate a published digest.
  * Revoke blocks NEW installs; already-installed files are left in place.
+ * Mutators (install/publish/deprecate/revoke/registerSharedInstall) run under one
+ * expiring registry lease (M3-F8b); readers stay lock-free over atomic writes.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { acquireWriteLockSync } = require('../shared/state-lock.cjs');
+const { releaseLease } = require('../shared/lease.cjs');
 const { validateSkillManifest, satisfiesRange } = require('./skill-manifest.cjs');
 const {
   digestSkillBody,
@@ -163,6 +167,49 @@ function writeRevocationAtomic(revocationPath, list) {
   const tmp = `${revocationPath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`, 'utf8');
   fs.renameSync(tmp, revocationPath);
+}
+
+/**
+ * M3-F8b: serialize registry mutations across processes with the shared expiring
+ * lease (O_EXCL create; reclaim only when the holder pid is dead on this host AND
+ * the lease expired). Snapshot → install → audit → compensation all run inside one
+ * lease, so a compensating whole-index restore cannot erase a concurrent writer.
+ * Fail closed: a held, unreadable, or symlinked lease means no mutation.
+ * @template T
+ * @param {string} registryRoot
+ * @param {string} op
+ * @param {() => T} fn
+ * @param {{ maxAttempts?: number, baseDelayMs?: number, ttlMs?: number }} [leaseOpts]
+ * @returns {T | { ok: false, code: string, errors: string[] }}
+ */
+function withRegistryLease(registryRoot, op, fn, leaseOpts = {}) {
+  const root = path.resolve(registryRoot);
+  let handle;
+  try {
+    handle = acquireWriteLockSync(root, { ...leaseOpts, holder: `skill-registry:${op}:pid:${process.pid}` });
+  } catch (err) {
+    const code = err && err.code === 'LOCK_TIMEOUT' ? 'REGISTRY_LOCKED' : (err && err.code) || 'REGISTRY_LOCK_FAILED';
+    return {
+      ok: false,
+      code,
+      errors: [`registry ${op} refused: lease not acquired (${err && err.message ? err.message : err})`],
+    };
+  }
+  let result;
+  let releaseError = null;
+  try {
+    result = fn();
+  } finally {
+    try {
+      releaseLease(root, handle.token);
+    } catch (err) {
+      releaseError = err;
+    }
+  }
+  if (releaseError && result && typeof result === 'object') {
+    return { ...result, lease_release_error: releaseError.message };
+  }
+  return result;
 }
 
 function normalizeActor(actor) {
@@ -585,6 +632,11 @@ function validateDependencies(manifest, index, opts = {}) {
  * }} opts
  */
 function installSkill(opts) {
+  return withRegistryLease(opts.registryRoot, 'install', () => installSkillUnlocked(opts), opts.lease);
+}
+
+/** Caller must hold the registry lease (withRegistryLease). */
+function installSkillUnlocked(opts) {
   const registryRoot = path.resolve(opts.registryRoot);
   const sourceDir = path.resolve(opts.sourceDir);
   const transport = opts.transport || null;
@@ -977,6 +1029,16 @@ function publishSkill(opts) {
     };
   }
 
+  return withRegistryLease(
+    opts.registryRoot,
+    'publish',
+    () => publishSkillUnlocked(opts, actor),
+    opts.lease
+  );
+}
+
+/** Caller must hold the registry lease; actor + memorySource already validated. */
+function publishSkillUnlocked(opts, actor) {
   const registryRoot = path.resolve(opts.registryRoot);
   const identity = peekPackageIdentity(opts.sourceDir);
   const snap = identity
@@ -1045,7 +1107,7 @@ function publishSkill(opts) {
     };
   }
 
-  const result = installSkill(opts);
+  const result = installSkillUnlocked(opts);
   if (!result.ok) return result;
 
   // Re-check digest against installed package (fail closed on review/package drift).
@@ -1056,17 +1118,27 @@ function publishSkill(opts) {
     digest: result.digest,
   });
   if (!postReview.ok) {
-    if (snap) {
-      try {
-        compensatePublishInstall(snap);
-      } catch {
-        /* best-effort */
-      }
+    const errors = postReview.errors || ['review digest mismatch after install'];
+    if (!snap) {
+      return {
+        ok: false,
+        code: 'REGISTRY_COMPENSATION_FAILED',
+        errors: [...errors, 'publish compensation unavailable: missing pre-install snapshot'],
+      };
+    }
+    try {
+      compensatePublishInstall(snap);
+    } catch (compErr) {
+      return {
+        ok: false,
+        code: 'REGISTRY_COMPENSATION_FAILED',
+        errors: [...errors, `compensation failed: ${compErr.message}`],
+      };
     }
     return {
       ok: false,
       code: postReview.code || 'REVIEW_INVALID',
-      errors: postReview.errors || ['review digest mismatch after install'],
+      errors,
     };
   }
 
@@ -1113,6 +1185,10 @@ function publishSkill(opts) {
  * Audit-append failure restores the prior index (no partial deprecation).
  */
 function deprecateSkill(opts) {
+  return withRegistryLease(opts.registryRoot, 'deprecate', () => deprecateSkillUnlocked(opts), opts.lease);
+}
+
+function deprecateSkillUnlocked(opts) {
   const registryRoot = path.resolve(opts.registryRoot);
   const name = String(opts.name || '').trim();
   const version = String(opts.version || '').trim();
@@ -1174,6 +1250,15 @@ function deprecateSkill(opts) {
  * @returns {{ ok: true, install: object } | { ok: false, code: string, errors?: string[] }}
  */
 function registerSharedInstall(opts) {
+  return withRegistryLease(
+    opts.registryRoot,
+    'register-shared-install',
+    () => registerSharedInstallUnlocked(opts),
+    opts.lease
+  );
+}
+
+function registerSharedInstallUnlocked(opts) {
   const registryRoot = path.resolve(opts.registryRoot);
   const name = String(opts.name || '').trim();
   const version = String(opts.version || '').trim();
@@ -1336,6 +1421,10 @@ function resolveSharedInstall(opts) {
  * Audit-append failure restores prior index + revocation + shared-installs (no partial revoke).
  */
 function revokeSkill(opts) {
+  return withRegistryLease(opts.registryRoot, 'revoke', () => revokeSkillUnlocked(opts), opts.lease);
+}
+
+function revokeSkillUnlocked(opts) {
   const registryRoot = path.resolve(opts.registryRoot);
   const name = String(opts.name || '').trim();
   const version = String(opts.version || '').trim();
@@ -1529,6 +1618,7 @@ module.exports = {
   searchRegistrySkills,
   sanitizeRegistryQueryOpts,
   validateDependencies,
+  withRegistryLease,
   installSkill,
   publishSkill,
   assertMemorySourcePublishAllowed,
