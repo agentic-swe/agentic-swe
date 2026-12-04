@@ -2,6 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { routeSkills, SCORE_BREAKDOWN_KEYS } = require('../scripts/lib/skills/skill-router.cjs');
 
@@ -26,6 +27,24 @@ describe('AE-026a explainable skill routing', () => {
     for (let i = 1; i < r.results.length; i++) {
       assert.ok(r.results[i - 1].score >= r.results[i].score);
     }
+  });
+
+  it('OT-08: cost stays 0 and memory_boost stays lexical, as docs/specs/skill-routing.md states', () => {
+    const spec = fs.readFileSync(path.join(root, 'docs', 'specs', 'skill-routing.md'), 'utf8');
+    assert.match(spec, /`cost` \| Always `0`/);
+    assert.match(spec, /`memory_boost` \| A lexical boost/);
+    const r = routeSkills({
+      pluginRoot: root,
+      query: 'security vulnerability code review',
+      k: 8,
+      memoryBoosts: { 'code-review': 3 },
+    });
+    for (const row of [...r.results, ...r.rejected]) {
+      assert.equal(row.score_breakdown.cost, 0, `${row.name}: update the spec if cost becomes a signal`);
+    }
+    const boosted = [...r.results, ...r.rejected].find((row) => row.name === 'code-review');
+    assert.ok(boosted, 'code-review should be ranked or rejected with a breakdown');
+    assert.equal(boosted.score_breakdown.memory_boost, 3);
   });
 
   it('puts irrelevant / gated skills in rejected[] with reason codes', () => {

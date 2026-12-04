@@ -20,7 +20,23 @@ const GITHUB_MANIFESTS = [
     type: 'object', additionalProperties: false, required: ['repo', 'title', 'head', 'base'],
     properties: { repo: { type: 'string' }, title: { type: 'string' }, head: { type: 'string' }, base: { type: 'string' }, body: { type: 'string' }, draft: { type: 'boolean' } },
   }, 'createPull', 'remote'],
+  // M1.3 review assignment: reuses the existing github.pr.write grant (no new privileged action).
+  ['github.request_reviewers', ['github.pr.write'], {
+    type: 'object', additionalProperties: false, required: ['repo', 'number'],
+    properties: {
+      repo: { type: 'string', pattern: '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' },
+      number: { type: ['integer', 'string'] },
+      reviewers: { type: 'array', items: { type: 'string' }, maxItems: 15 },
+      team_reviewers: { type: 'array', items: { type: 'string' }, maxItems: 15 },
+    },
+  }, 'requestReviewers', 'remote'],
 ];
+
+function connectorArgs(method, input) {
+  if (method === 'createPull') return [input.repo, input];
+  if (method === 'requestReviewers') return [input.repo, input.number, { reviewers: input.reviewers, team_reviewers: input.team_reviewers }];
+  return [input.repo, method === 'listCheckRuns' ? input.sha : input.number];
+}
 
 function baseManifest(id, permissions, input_schema, side_effects) {
   return {
@@ -36,7 +52,7 @@ function createGitHubTools(connector) {
   return GITHUB_MANIFESTS.map(([id, permissions, input_schema, method, effects]) => ({
     manifest: baseManifest(id, permissions, input_schema, effects),
     execute: async (input) => {
-      const result = await connector[method](input.repo, method === 'createPull' ? input : (method === 'listCheckRuns' ? input.sha : input.number));
+      const result = await connector[method](...connectorArgs(method, input));
       return { status: result.ok ? 'ok' : 'error', data: result.data, error: result.ok ? undefined : { code: result.code, message: result.message } };
     },
   }));

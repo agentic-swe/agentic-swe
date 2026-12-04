@@ -91,6 +91,46 @@ describe('AE-021a tool contract and runner', () => {
     fs.rmSync(rootDir, { recursive: true, force: true });
   });
 
+  it('5b: github.request_reviewers is a gated remote tool: denied without grant, applied with grant, bad input fails closed', async () => {
+    const { rootDir, workDir } = work();
+    const requests = [];
+    const transport = async ({ method, url, body }) => { requests.push({ method, url, body }); return { status: 201, data: { requested_reviewers: [{ login: 'alice' }] } }; };
+    const mk = (github_write) => createGitHubConnector({
+      token: 'ghp_test', journal: memoryCallJournal(), transport,
+      config: { api_base: 'https://api.github.test', authorization: { github_write }, permissions: { read: [] } },
+    });
+    const entries = (c) => createGitHubTools(c);
+    const reg = new ToolRegistry(entries(mk(false)));
+    assert.deepEqual(reg.get('github.request_reviewers').manifest.permissions, ['github.pr.write']);
+    assert.equal(reg.get('github.request_reviewers').manifest.side_effects, 'remote');
+    const input = { repo: 'acme/widgets', number: 42, reviewers: ['alice'] };
+    // PDP denies (no human grant): never executes.
+    const pdpDenied = await new ToolRunner({ registry: reg, workDir, pdp: denyPdp }).run('github.request_reviewers', input);
+    assert.equal(pdpDenied.status, 'denied');
+    // Connector flag off: executes but the connector refuses; no request leaves.
+    const off = await new ToolRunner({ registry: reg, workDir, pdp: allowPdp }).run('github.request_reviewers', input, { idempotency_key: 'off' });
+    assert.equal(off.status, 'error');
+    assert.equal(off.error.code, 'DENIED_UNAUTHORIZED');
+    assert.equal(requests.length, 0);
+    // Caller-supplied grant fields are rejected.
+    const injected = await new ToolRunner({ registry: reg, workDir, pdp: allowPdp }).run('github.request_reviewers', { ...input, authorized: ['github.pr.write'] });
+    assert.equal(injected.status, 'denied');
+    // Grant on: one POST.
+    const on = new ToolRunner({ registry: new ToolRegistry(entries(mk(true))), workDir, pdp: allowPdp });
+    const ok = await on.run('github.request_reviewers', input, { idempotency_key: 'on' });
+    assert.equal(ok.status, 'ok');
+    assert.equal(requests.length, 1);
+    assert.match(requests[0].url, /\/repos\/acme\/widgets\/pulls\/42\/requested_reviewers$/);
+    assert.deepEqual(requests[0].body, { reviewers: ['alice'], team_reviewers: [] });
+    // Invalid input (schema or connector) never reaches the transport.
+    const noReviewers = await on.run('github.request_reviewers', { repo: 'acme/widgets', number: 42, reviewers: [] }, { idempotency_key: 'empty' });
+    assert.equal(noReviewers.status, 'error');
+    const badType = await on.run('github.request_reviewers', { repo: 'acme/widgets', number: 42, reviewers: 'alice' }, { idempotency_key: 'type' });
+    assert.equal(badType.status, 'error');
+    assert.equal(requests.length, 1);
+    fs.rmSync(rootDir, { recursive: true, force: true });
+  });
+
   it('6: non-idempotent retries return the recorded result without executing twice', async () => {
     const { rootDir, workDir } = work();
     let calls = 0;
