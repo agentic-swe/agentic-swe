@@ -20,6 +20,19 @@ AE-026a (explainable routing) + AE-026b (accuracy benchmark + fallback). User-fa
 
 Routing and the benchmark are deterministic and local. No paid LLM providers. Callers may inject a `transport.fetch` spy; the router never invokes it unless `forceNetwork` is set (which throws).
 
+## What the score does and does not measure
+
+`score = lexical + memory_boost + mention_boost + ritual_boost + 0.5 × capability − risk` (`routeSkills` in `skill-router.cjs`). Every `score_breakdown` key is reported, but two of them carry less signal than their names suggest:
+
+| Key | What it is today | What it is **not** |
+|-----|------------------|--------------------|
+| `cost` | Always `0` (`const cost = 0`). Under PD-9 no paid provider is called, so there is no price signal. It is reported for schema stability and is not part of `score`. | A cost estimate or a cost-aware ranking. |
+| `memory_boost` | A lexical boost. `computeMemorySkillBoostsAsync` builds a text haystack from evaluated procedures (`.agentic-swe/procedures.json`: source, action paths, first verify command), project memory chunks whose body matches a query token, and fleet-submission chunks. A skill gains `1.5` per mention of its name (capped at 5) plus `2.5` for an `npm run <skill>` match (`applySkillBoosts`). `routeSkillsWithMemory` (used by `scripts/skill-route.cjs` and the session hint) fills it; plain `routeSkills` uses caller-supplied `memoryBoosts`, else `0`. | Outcome telemetry. Success rates, pass/fail history, latency and reviewer verdicts are not read. |
+
+So "historical performance" in AE-026 terms means "this skill name appears in remembered work". A frequently mentioned skill that failed every time gets the same boost as one that succeeded. Outcome-weighted ranking would need execution-learning data (M4) and is not implemented.
+
+`risk` is `0` for skills with `eval_status: evaluated` and `0.1` otherwise. `compat` is always `1` for pack-local skills. `eval_gate` does not change `score`; it moves a skill to `rejected[]` on the autonomous path.
+
 ## Fallback matrix
 
 | Condition | `fallback.code` | Action |
