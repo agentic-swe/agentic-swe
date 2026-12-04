@@ -167,6 +167,35 @@ function assertRepo(repo) {
   }
 }
 
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const TEAM_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const MAX_REVIEW_REQUESTS = 15;
+
+/**
+ * Validate a review-request payload. Pure and side-effect free so it can run before the
+ * grant check and before any call; null/blank/non-array/oversized input fails closed.
+ */
+function validateReviewRequest(number, { reviewers, team_reviewers: teamReviewers } = {}) {
+  const bad = (message) => ({ ok: false, code: 'BAD_INPUT', message });
+  const n = typeof number === 'string' && /^[0-9]+$/.test(number) ? Number(number) : number;
+  if (!Number.isSafeInteger(n) || n < 1) return bad('pull request number must be a positive integer');
+  const list = (name, value, re) => {
+    if (value == null) return [];
+    if (!Array.isArray(value)) return bad(`${name} must be an array`);
+    for (const v of value) {
+      if (typeof v !== 'string' || !re.test(v)) return bad(`${name} contains an invalid entry`);
+    }
+    return [...new Set(value)];
+  };
+  const users = list('reviewers', reviewers, LOGIN);
+  if (!Array.isArray(users)) return users;
+  const teams = list('team_reviewers', teamReviewers, TEAM_SLUG);
+  if (!Array.isArray(teams)) return teams;
+  if (users.length + teams.length === 0) return bad('at least one reviewer or team_reviewer is required');
+  if (users.length + teams.length > MAX_REVIEW_REQUESTS) return bad(`at most ${MAX_REVIEW_REQUESTS} reviewers may be requested at once`);
+  return { ok: true, number: n, body: { reviewers: users, team_reviewers: teams } };
+}
+
 function seg(v) {
   return encodeURIComponent(String(v));
 }
@@ -273,6 +302,18 @@ function createGitHubConnector(opts) {
     createBranch: (repo, { ref, sha }) => write('POST', `${repoPath(repo)}/git/refs`, { ref: `refs/heads/${ref}`, sha }, null),
     createPull: (repo, { title, head, base, body, draft }) => write('POST', `${repoPath(repo)}/pulls`, { title, head, base, body, draft }, null),
     createComment: (repo, number, body) => write('POST', `${repoPath(repo)}/issues/${seg(number)}/comments`, { body }, null),
+    /**
+     * Request reviews from users and/or teams on a PR (POST .../requested_reviewers).
+     * Gated by the same `authorization.github_write` flag as the other PR writes; invalid
+     * input is rejected before the grant check and before any call. A denied attempt is
+     * journaled with status 'denied'.
+     */
+    requestReviewers(repo, number, { reviewers, team_reviewers: teamReviewers } = {}) {
+      const base = repoPath(repo);
+      const v = validateReviewRequest(number, { reviewers, team_reviewers: teamReviewers });
+      if (!v.ok) return Promise.resolve(v);
+      return write('POST', `${base}/pulls/${seg(v.number)}/requested_reviewers`, v.body, null);
+    },
     createCheckRun: (repo, run) => write('POST', `${repoPath(repo)}/check-runs`, run, 'checks_anchor'),
   };
 }
@@ -285,4 +326,5 @@ module.exports = {
   writeCapabilityEnabled,
   fetchTransport,
   createGitHubConnector,
+  validateReviewRequest,
 };
