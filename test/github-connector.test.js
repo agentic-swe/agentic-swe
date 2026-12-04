@@ -123,6 +123,83 @@ describe('GitHub writes behind authorization.github_write', () => {
   });
 });
 
+describe('GitHub review assignment (requestReviewers, M1.3)', () => {
+  const RR = 'POST /repos/acme/widgets/pulls/42/requested_reviewers';
+  function writeConfig() {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-rr-'));
+    fs.mkdirSync(path.join(project, '.agentic-swe'));
+    fs.writeFileSync(path.join(project, '.agentic-swe', 'github.json'), JSON.stringify({ authorization: { github_write: true } }));
+    return loadGitHubConfig({ pluginRoot, projectRoot: project });
+  }
+
+  it('is denied and journaled as denied without the github_write grant (default off)', async () => {
+    const { connector, requests, journal } = service();
+    assert.equal(config.authorization.github_write, false);
+    const r = await connector.requestReviewers('acme/widgets', 42, { reviewers: ['alice'] });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'DENIED_UNAUTHORIZED');
+    assert.equal(requests.length, 0);
+    assert.deepEqual(journal.calls.map((c) => [c.method, c.endpoint, c.status]), [['POST', '/repos/acme/widgets/pulls/42/requested_reviewers', 'denied']]);
+  });
+
+  it('posts deduplicated users and teams to requested_reviewers with the grant, journaling the call', async () => {
+    const ft = fixtureTransport({ [RR]: { status: 201, data: { number: 42, requested_reviewers: [{ login: 'alice' }] } } });
+    const journal = memoryCallJournal();
+    const connector = createGitHubConnector({ token: 't', transport: ft.transport, journal, config: writeConfig() });
+    const r = await connector.requestReviewers('acme/widgets', '42', { reviewers: ['alice', 'alice', 'bob'], team_reviewers: ['core-team'] });
+    assert.equal(r.ok, true);
+    assert.equal(r.status, 201);
+    assert.equal(ft.requests.length, 1);
+    assert.equal(ft.requests[0].method, 'POST');
+    assert.equal(ft.requests[0].path, '/repos/acme/widgets/pulls/42/requested_reviewers');
+    assert.deepEqual(ft.requests[0].body, { reviewers: ['alice', 'bob'], team_reviewers: ['core-team'] });
+    assert.deepEqual(journal.calls.map((c) => c.status), [201]);
+  });
+
+  it('surfaces an API rejection (e.g. 422 author cannot review own PR) as an error', async () => {
+    const ft = fixtureTransport({ [RR]: { status: 422, data: { message: 'Review cannot be requested from pull request author.' } } });
+    const connector = createGitHubConnector({ token: 't', transport: ft.transport, journal: memoryCallJournal(), config: writeConfig() });
+    const r = await connector.requestReviewers('acme/widgets', 42, { reviewers: ['alice'] });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'GITHUB_API_ERROR');
+    assert.equal(r.status, 422);
+  });
+
+  it('fails closed on invalid input before any grant check or call, even with the grant', async () => {
+    const ft = fixtureTransport({ [RR]: { status: 201, data: {} } });
+    const journal = memoryCallJournal();
+    const withGrant = createGitHubConnector({ token: 't', transport: ft.transport, journal, config: writeConfig() });
+    const bad = [
+      [42, undefined],
+      [42, {}],
+      [42, { reviewers: [] }],
+      [42, { reviewers: 'alice' }],
+      [42, { reviewers: [''] }],
+      [42, { reviewers: ['  '] }],
+      [42, { reviewers: [null] }],
+      [42, { reviewers: ['bad/login'] }],
+      [42, { reviewers: ['a'.repeat(40)] }],
+      [42, { team_reviewers: ['../../x'] }],
+      [42, { team_reviewers: [7] }],
+      [42, { reviewers: Array.from({ length: 16 }, (_, i) => `user${i}`) }],
+      [0, { reviewers: ['alice'] }],
+      [-1, { reviewers: ['alice'] }],
+      [1.5, { reviewers: ['alice'] }],
+      ['4x', { reviewers: ['alice'] }],
+      [null, { reviewers: ['alice'] }],
+      ['', { reviewers: ['alice'] }],
+    ];
+    for (const [number, input] of bad) {
+      const r = await withGrant.requestReviewers('acme/widgets', number, input);
+      assert.equal(r.ok, false, JSON.stringify([number, input]));
+      assert.equal(r.code, 'BAD_INPUT', JSON.stringify([number, input]));
+    }
+    assert.equal(ft.requests.length, 0);
+    assert.equal(journal.calls.length, 0);
+    assert.throws(() => withGrant.requestReviewers('not-a-repo', 42, { reviewers: ['alice'] }), { code: 'BAD_REPO' });
+  });
+});
+
 describe('GitHub call journal', () => {
   it('records method, endpoint, and status of every call in a hash chain', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-calls-'));

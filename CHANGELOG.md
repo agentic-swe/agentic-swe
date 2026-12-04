@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **GitHub review assignment (M1.3):** `connector.requestReviewers(repo, number, { reviewers, team_reviewers })` posts to `pulls/{n}/requested_reviewers` and the `github.request_reviewers` tool exposes it through the tool runner. It reuses the existing `authorization.github_write` flag (default `false`) and the `github.pr.write` grant, so it is denied and journaled as `denied` until a human enables writes. Invalid input (non-positive PR number, empty/non-array/oversized lists, malformed logins or team slugs) fails closed with `BAD_INPUT` before any call. No dispatcher call site exists yet: the dispatcher's `reviewers` are internal agent roles, not GitHub logins.
 - **`scripts/bump-version.cjs`:** Node fallback for version drift checks (oracle + environments without `jq`).
 - **Human-only approval with risk flags (OWASP ASI09):** `agentic-swe work risk-flags` flags security-sensitive paths, new dependencies and permission changes in `base...HEAD` and can write `approval-risk.json`. `agentic-swe work approve --decision approved|changes_requested` is the only way out of `approval-wait`: it refuses agent sessions (`CLAUDECODE`, `CURSOR_AGENT`, …) and non-TTY stdin, asks the human to type the work id, writes `approval-record.json` under their git identity, and appends `audit.log`.
 
