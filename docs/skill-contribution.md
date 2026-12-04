@@ -20,7 +20,7 @@ External fork-PR submission, DCO 1.1 sign-off, automated validation, human-gated
 5. CI (`test (22)`): verify (contribution self-check) + tests + **DCO check** (`--require-commits`) on `base_sha..head_sha` (commits already on `main` are not re-checked; empty ranges fail closed). Merge Queue is not enabled, so there is no `merge_group` DCO pass.
 6. Human review on GitHub; optional worklog receipt.
 7. Maintainer squash-merge under FD-B.
-8. Maintainer runs governed publish with `--actor` + `--approval-ref` (merged PR number) and matching digest.
+8. Maintainer runs governed publish with `--actor` + `--approval-ref` (verified: merged PR URL or `work:` approval record) and matching digest.
 
 ## Templates (linked)
 
@@ -93,14 +93,26 @@ node scripts/skill-external-publish.cjs \
   --registry /path/to/local-registry \
   --source path/to/my-skill \
   --actor maintainer:<id> \
-  --approval-ref PR#123 \
+  --approval-ref https://github.com/<owner>/<repo>/pull/123 \
   --expected-digest <sha256>
 ```
+
+`--approval-ref` is verified before anything is written (M3-F5):
+
+| Form | Verified as |
+|---|---|
+| `https://github.com/<owner>/<repo>/pull/<n>` or `<owner>/<repo>#<n>` | PR is merged into the repository's default branch (`merged: true`, `merged_at`, `merged_by`, `base.ref` = default branch), read with a token from `AGENTIC_SWE_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN` |
+| `work:<path to .worklogs/<id>>` | `approval-record.json` written by `work approve` with decision `approved` and a `user:` actor; work item `completed` with `approvals.pr_approved`; record matches `approvals.last_decision`; journal integrity `verified` |
+
+Bare `PR#123` or numbers name no repository and are refused. There is no unauthenticated fallback: without a token a GitHub reference is refused, not assumed approved. A local `work:` record is as trustworthy as the local journal — the hash chain is tamper-evident, not signed.
 
 | Gate | Code when refused |
 |---|---|
 | Blank / missing actor | `ACTOR_REQUIRED` |
 | Blank / missing approval reference | `APPROVAL_REQUIRED` |
+| Reference not in a verifiable form | `APPROVAL_REF_UNRECOGNIZED` |
+| PR not merged / not found; record not approved, not completed, or journal not verified | `APPROVAL_REF_INVALID` |
+| GitHub reference without a read token, or GitHub unreachable | `APPROVAL_REF_UNVERIFIABLE` |
 | Blank package digest | `DIGEST_MISSING` |
 | `--expected-digest` blank | `DIGEST_EXPECTED_BLANK` |
 | Digest mismatch | `DIGEST_MISMATCH` |

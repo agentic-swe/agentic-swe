@@ -45,18 +45,18 @@ External contributors submit skills via a **fork → PR** path. Automated valida
 5. **Automated validation** runs in `test (22)`: `npm run verify` (includes skill-contribution self-check) and `npm test`, plus the DCO range check on PR commits.
 6. **Human review** on GitHub (Approve / Request changes). Optional worklog receipt is fine; the review decision is the record.
 7. **Maintainer merge** (squash-merge under FD-B / ruleset).
-8. **Governed publication** (maintainer only): after merge, publish with an explicit approval reference (merged PR number):
+8. **Governed publication** (maintainer only): after merge, publish with an approval reference that the CLI verifies — the merged PR URL (or `<owner>/<repo>#<n>`) with a GitHub read token in `AGENTIC_SWE_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN`, or `work:<.worklogs/<id>>` for a human-approved, completed work item:
 
 ```bash
 node scripts/skill-external-publish.cjs \
   --registry /path/to/local-registry \
   --source path/to/my-skill \
   --actor maintainer:<id> \
-  --approval-ref PR#123 \
+  --approval-ref https://github.com/agentic-swe/agentic-swe/pull/123 \
   --expected-digest <sha256-from-manifest>
 ```
 
-Publication refuses blank actor/approval, digest mismatch, and `provenance.origin` values that mark private/org knowledge. Versions are immutable; the tag convention is `skill/<name>/v<semver>` (PD-30). No signing service.
+Publication refuses blank actor/approval, references it cannot verify (bare `PR#123`, no token, PR not merged into the default branch), digest mismatch, and `provenance.origin` values that mark private/org knowledge. Versions are immutable; the tag convention is `skill/<name>/v<semver>` (PD-30). No signing service.
 
 ### Package layout
 
