@@ -35,7 +35,9 @@ test('repair adopts an exact match and preserves a modified file', (t) => {
 });
 
 test('repair reports an individual unreadable file and continues with the rest', {
-  skip: process.platform === 'win32' || (process.getuid && process.getuid() === 0),
+  skip: process.platform === 'win32'
+    ? 'POSIX file modes; not run on win32'
+    : ((process.getuid && process.getuid() === 0) ? 'running as root: chmod 000 does not block reads' : false),
 }, (t) => {
   const destination = tempDir(t);
   const packRoot = tempDir(t);

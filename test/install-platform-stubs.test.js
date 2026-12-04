@@ -143,7 +143,7 @@ describe('multi-platform stubs: Claude Code', () => {
 
   it(
     'claude plugin validate marketplace and plugin manifest when CLI is on PATH',
-    { skip: skipClaudePluginValidate },
+    { skip: skipClaudePluginValidate ? 'claude CLI not found on PATH (spawn ENOENT)' : false },
     () => {
       assert.strictEqual(
         _validateMarketplace.status,
