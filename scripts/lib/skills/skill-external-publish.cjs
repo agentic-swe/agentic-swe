@@ -4,8 +4,10 @@
  * AE-028b: maintainer-only governed publication for externally contributed skills.
  * Layer: skills (service). No tools/ require.
  *
- * Requires an explicit human approval record (actor + approval reference such as
- * a merged PR number) before publishSkill is allowed. Fail-closed origin
+ * Requires an explicit human approval record (actor + approval reference) before
+ * publishSkill is allowed. The reference is verified (M3-F5): a merged GitHub PR or
+ * a human-approved, completed local work item — see approval/approval-ref-verify.cjs.
+ * Fail-closed origin
  * allowlist: only `third-party` may publish on the external path (M3-F7).
  * Schema enum also lists first-party/generated/unknown; those stay installable
  * via other paths but are refused here. Version metadata uses existing
@@ -15,6 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { publishSkill, gitTagRef } = require('./skill-registry.cjs');
+const { verifyApprovalRef } = require('../approval/approval-ref-verify.cjs');
 
 /**
  * Origins allowed for governed external publication (fail closed otherwise).
@@ -108,6 +111,9 @@ function readContributionIdentity(sourceDir) {
  * - expectedDigest provided but blank → DIGEST_EXPECTED_BLANK
  * - expectedDigest mismatches package digest → DIGEST_MISMATCH
  * - blank package digest → DIGEST_MISSING
+ * - approvalRef not a verifiable form → APPROVAL_REF_UNRECOGNIZED
+ * - approval record / PR not approved or merged → APPROVAL_REF_INVALID
+ * - GitHub ref without a read token, or GitHub unreachable → APPROVAL_REF_UNVERIFIABLE
  *
  * On success: publishSkill with approval_ref in the registry audit log + git tag ref.
  *
@@ -117,10 +123,11 @@ function readContributionIdentity(sourceDir) {
  *   actor?: string,
  *   approvalRef?: string,
  *   expectedDigest?: string,
+ *   approvalVerify?: { cwd?: string, projectRoot?: string, token?: string, env?: object, transport?: Function, config?: object },
  * }} opts
- * @returns {{ ok: boolean, code?: string, errors?: string[], tag?: string, actor?: string, approvalRef?: string, digest?: string, manifest?: object, path?: string, origin?: string, expectedDigest?: string }}
+ * @returns {Promise<{ ok: boolean, code?: string, errors?: string[], tag?: string, actor?: string, approvalRef?: string, approval?: object, digest?: string, manifest?: object, path?: string, origin?: string, expectedDigest?: string }>}
  */
-function publishExternalContribution(opts) {
+async function publishExternalContribution(opts) {
   const options = opts || {};
   let actor;
   let approvalRef;
@@ -169,6 +176,12 @@ function publishExternalContribution(opts) {
     }
   }
 
+  // M3-F5: the reference must resolve to a real approval before any registry write.
+  const approval = await verifyApprovalRef(approvalRef, options.approvalVerify || {});
+  if (!approval.ok) {
+    return { ok: false, code: approval.code, errors: approval.errors, approvalRef };
+  }
+
   const result = publishSkill({
     registryRoot: options.registryRoot,
     sourceDir: options.sourceDir,
@@ -189,6 +202,7 @@ function publishExternalContribution(opts) {
     tag: result.tag || gitTagRef(result.manifest.name, result.manifest.version),
     actor,
     approvalRef,
+    approval: { kind: approval.kind, evidence: approval.evidence },
     digest: result.digest,
     manifest: result.manifest,
     path: result.path,
