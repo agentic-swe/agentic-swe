@@ -1,11 +1,11 @@
 <h1 align="center">Agentic SWE</h1>
 
-<p align="center"><strong>Claude codes your PRs. You review the receipt. Then merge.</strong></p>
+<p align="center"><strong>AI engineering work with a record a person can review.</strong></p>
 
 <p align="center">
   <a href="https://github.com/agentic-swe/agentic-swe/actions/workflows/ci.yml"><img src="https://github.com/agentic-swe/agentic-swe/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg" alt="Node" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.4.0-orange.svg" alt="Version" /></a>
   <!-- catalog-counts:start kind=badge-line -->
   <a href="#subagents"><img src="https://img.shields.io/badge/subagents-138%2B-purple.svg" alt="Agents" /></a>
@@ -13,37 +13,54 @@
   <a href="https://agentic-swe.github.io/agentic-swe/"><img src="https://img.shields.io/badge/docs-site-informational.svg" alt="Docs site" /></a>
 </p>
 
-An open-source autonomous SWE pipeline that runs in your editor or CI, writes every decision into your repo, and gives you a shareable audit trail of what the AI did and why.
+Agentic SWE is an open-source (MIT) pipeline for coding agents. It runs your agent through an explicit state machine, keeps the work item's state, history, and evidence in your repository under `.worklogs/`, and stops for a human before work counts as approved. It installs into the host you already use.
 
 **What you get:**
 
-- **Structured PRs** — Claude works through a state machine (lean / standard / rigorous), not one mega-prompt
-- **Cost-attributed decisions** — every phase has a dollar amount and an artifact in `.worklogs/<id>/`
-- **Audit trail** — `/receipt` renders a shareable summary suitable for a PR description, Slack, or a compliance ticket
+- **Structured work** — your coding agent works through a state machine (lean / standard / rigorous) instead of one long prompt; the engine rejects transitions the active track does not allow and steps whose required artifacts are missing
+- **Human approval gate** — leaving `approval-wait` requires a human approval record written by `agentic-swe work approve` from a terminal (a procedural control, not cryptographic identity)
+- **Recorded work** — `state.json` history, `audit.log`, and per-phase artifacts live in `.worklogs/<id>/`; on Claude Code a Stop hook adds model cost from the session transcript to `budget.cost_used` (other hosts: `agentic-swe work record-cost`)
+- **Receipt** — `/receipt` (or `agentic-swe receipt`) renders those files as markdown for a PR description or review ticket; it is computed from the files, not written by a model
 
 ## Quickstart
 
+Install the CLI (requires Node.js 22.13 or later):
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.sh | bash
-agentic-swe setup
 ```
 
 Windows PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.ps1 | iex
-agentic-swe setup
 ```
 
-Then in Claude Code:
+From the root of the git repository you want to configure, run setup for your host, then check the result:
+
+```bash
+agentic-swe setup --host <host>
+agentic-swe doctor
+```
+
+| Host | `--host` value | Policy hook |
+|------|----------------|-------------|
+| **Claude Code** | `claude-code` | yes — `PreToolUse` |
+| **Cursor** | `cursor` | yes — `preToolUse` |
+| **Codex** | `codex` | yes — `PreToolUse`; approve the repository hooks when Codex asks |
+| **OpenCode** | `opencode` | yes — `tool.execute.before` |
+
+Omit `--host` to configure the installed hosts that setup detects. More hosts and their limits: [Install & first run](#install--first-run).
+
+Then start a work item from your host's agent chat:
 
 ```text
 /work Add retry logic to the API client
-# ...pipeline runs, opens a PR...
+# ...the pipeline moves through its phases and stops at approval-wait...
 /receipt
 ```
 
-→ See [Install & first run](#install--first-run) for Cursor, Codex, OpenCode, Gemini CLI, and Claude Code plugin marketplace alternatives.
+Claude Code and Cursor load these as plugin commands. On other hosts, the policy that setup installs (`CLAUDE.md`, plus `AGENTS.md` for Codex) describes the same commands to the agent. The terminal equivalents are `agentic-swe work` and `agentic-swe receipt`.
 
 ## What `/receipt` looks like
 
@@ -57,9 +74,16 @@ Then in Claude Code:
 | Work ID | add-retry-logic |
 | Track | lean |
 | Status | completed |
+> LEGACY: not log-derived
+
+| Integrity | no-journal |
+| Trust | cooperative |
+| Anchor | none |
 | Duration | 47 min |
 | Cost | $1.84 |
 | PR | https://github.com/example/repo/pull/142 |
+
+_cooperative evidence: the producing agent could rewrite this log._
 
 ## Decisions made (6)
 
@@ -83,10 +107,9 @@ Then in Claude Code:
 ## Verifiable references
 
 - All artifacts: `test/fixtures/receipt/lean-happy/`
-- Audit log: `test/fixtures/receipt/lean-happy/audit.log` (9 entries)
 ```
 
-Receipt lines are computed from `.worklogs/<id>/` artifacts (including whatever the agent wrote to `pr-link.txt`); they are not an LLM summary. Reproduce locally:
+Receipt lines are computed from `.worklogs/<id>/` artifacts (including whatever the agent wrote to `pr-link.txt`); they are not an LLM summary. The durations and dollar figures are fixture values, not measurements. This fixture has no event journal, so the receipt labels it `LEGACY` and `cooperative`. Reproduce locally:
 
 ```bash
 node scripts/render-receipt.cjs --work-dir test/fixtures/receipt/lean-happy
@@ -142,18 +165,18 @@ Canonical transitions: **`state-machine.json`** and the fenced graph in **`CLAUD
 
 Beyond the [Quickstart](#quickstart) above, alternate paths:
 
-**Claude Code (plugin marketplace)**
+**Claude Code (plugin marketplace)** — the same two commands `agentic-swe setup --host claude-code` runs
 
 ```text
 /plugin marketplace add agentic-swe/agentic-swe
 /plugin install agentic-swe@agentic-swe-catalog
 ```
 
-**Other hosts**
+**All setup hosts**
 
 | Host | How | Policy hook |
 |------|-----|-------------|
-| **Claude Code** | plugin (above) | yes — `PreToolUse` |
+| **Claude Code** | `agentic-swe setup --host claude-code` or the plugin commands above | yes — `PreToolUse` |
 | **Cursor** | `agentic-swe setup --host cursor` | yes — `preToolUse` |
 | **VS Code** | `agentic-swe setup --host vscode` | no — agent hooks are Preview only (verified 2026-11-05); Copilot Session Target uses `copilot` host |
 | **Codex** | `agentic-swe setup --host codex` | yes — plugin + repo `.codex/hooks.json` `PreToolUse` (plugin needs trust) |
@@ -164,15 +187,15 @@ Beyond the [Quickstart](#quickstart) above, alternate paths:
 | **GitHub Copilot** | `agentic-swe setup --host copilot` | yes — `preToolUse` |
 | **Gemini CLI** | `gemini-extension.json` · **`GEMINI.md`** | no |
 
-The policy hook enforces [Policy-as-Code](references/policy-as-code.md) on every tool call; `agentic-swe host-parity --json` reports `policy_hook` per host. VS Code agent hooks exist only as **Preview** in official docs (verified 2026-11-05) — `policy_hook` stays false for the `vscode` host; Copilot-in-VS-Code is covered by the `copilot` host. Gemini CLI has no verified pre-tool hook contract and relies on instructions only.
+Where a host exposes a pre-tool hook, the policy hook checks the tool calls that host routes through it against [Policy-as-Code](references/policy-as-code.md). It is a cooperative control, not a sandbox (see [`SECURITY.md`](SECURITY.md)). `agentic-swe host-parity --json` reports `policy_hook` per host from [`config/host-adapters.json`](config/host-adapters.json). VS Code agent hooks exist only as **Preview** in official docs (verified 2026-11-05) — `policy_hook` stays false for the `vscode` host; Copilot-in-VS-Code is covered by the `copilot` host. Gemini CLI has no verified pre-tool hook contract and relies on instructions only.
 
-Run setup from the root of the git repository you want to configure. It refuses any other directory, shows the target and the planned changes, and waits for confirmation. `--yes` skips the question. `--dry-run` only prints the plan. Run setup without `--host` to auto-detect installed hosts, or use `--host all`. Run `agentic-swe doctor` to verify an installation. Maintainers see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
+Run setup from the root of the git repository you want to configure. It refuses a subdirectory, and a directory outside git unless you pass `--allow-non-git`. It shows the target and the planned changes, and waits for confirmation. `--yes` skips the question. `--dry-run` only prints the plan. Run setup without `--host` to auto-detect installed hosts, or use `--host all`. Run `agentic-swe doctor` to verify an installation. Maintainers see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 **npm registry (E7):** the repo `.npmrc` pins `registry=https://registry.npmjs.org/`. If `~/.npmrc` points at an internal mirror (e.g. unpm), set `npm_config_registry=https://registry.npmjs.org/` for install/verify/test — see [docs/PUBLISHING.md](docs/PUBLISHING.md#local-install--registry-e7).
 
 Codex requires approval of repository/plugin hooks. Windsurf hooks are disabled in Restricted Mode. Copilot hooks cover CLI and coding-agent environments; generic IDE chat transcript capture is not guaranteed. The VS Code extension performs automatic memory maintenance but cannot read another extension's private transcript. Cline, Roo, Continue, Junie/JetBrains, Zed, and similar hosts can use `AGENTS.md` plus the MCP fallback in [`integrations/fallback/README.md`](integrations/fallback/README.md).
 
-→ [Full installation guide](https://agentic-swe.github.io/agentic-swe/docs/installation) · [Golden path (~15 min)](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
+→ [Full installation guide](https://agentic-swe.github.io/agentic-swe/docs/installation) · [Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
 
 ---
 
@@ -221,7 +244,7 @@ Across 10 categories — Language Specialists (29), Infrastructure (16), Special
 
 ## Architecture
 
-A single **Hypervisor session** (this one) owns transitions, gates, and synthesis. Three **core agents** — **developer**, **git-operations**, **pr-manager** — carry bounded work. A **design panel** (architect, security, adversarial) reviews in parallel on the rigorous track. All consult the **135+ subagent** catalog, auto-selected from repo signals.
+A single **Hypervisor session** owns transitions, gates, and synthesis. Three **core agents** — **developer**, **git-operations**, **pr-manager** — carry bounded work. A **design panel** (architect, security, adversarial) reviews the design on the rigorous track, as background agents where the host supports them. Specialists come from the <!-- catalog-counts:start kind=short-total -->138+ subagents<!-- catalog-counts:end --> catalog, auto-selected from repo signals.
 
 → [Architecture overview](https://agentic-swe.github.io/agentic-swe/docs/architecture) (full diagram)
 
@@ -238,5 +261,5 @@ A single **Hypervisor session** (this one) owns transitions, gates, and synthesi
 | Compliance map | [`docs/compliance-mapping.md`](docs/compliance-mapping.md) — ASI / NIST AI RMF / EU AI Act coverage (pack-boundary, not a certification) |
 | Architecture decisions | [`docs/adr/`](docs/adr/README.md) — accepted ADRs (status, date, decider) |
 | CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — **`npm run ci`** locally |
-| Research basis | [`CLAUDE.md` — Research basis](CLAUDE.md#research-basis) |
+| Research basis | [Hypervisor deferred policy — Research basis](references/deferred/hypervisor-deferred.md#research-basis) |
 | License | [MIT](LICENSE) · [Licensing](https://agentic-swe.github.io/agentic-swe/docs/licensing) |
