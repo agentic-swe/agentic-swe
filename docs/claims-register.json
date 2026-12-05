@@ -1,21 +1,91 @@
 {
   "version": 1,
   "item": "AE-046f",
-  "authority": ["PD-70", "PD-64", "PD-3 (resolved)", "PD-31", "PD-62 C3"],
+  "authority": [
+    "PD-70",
+    "PD-64",
+    "PD-3 (resolved)",
+    "PD-31",
+    "PD-62 C3"
+  ],
   "lint": "node scripts/claims-lint.cjs",
   "evidenceSource": "S-ids are the SUPPORTED rows of the M0.6 marketing and product audit (2026-10-31). Each S-id below lists files that exist on main; the lint fails if one disappears.",
   "surfaces": [
-    { "path": "README.md", "kind": "markdown", "candidates": "list items with a bold lead (- **...**)" },
-    { "path": "docs/README.md", "kind": "markdown", "optional": true, "candidates": "list items with a bold lead", "note": "Docs index. None exists on main at 9ff3957 (the README links to the external docs site, which lives in the site repo and is out of scope). Scanned automatically once added." },
-    { "path": "docs/index.md", "kind": "markdown", "optional": true, "candidates": "list items with a bold lead", "note": "Alternate docs index name; same handling as docs/README.md." },
-    { "path": "CHANGELOG.md", "kind": "changelog", "historicalThroughVersion": "3.4.0", "candidates": "every top-level list item in a scanned section" },
-    { "path": "package.json", "kind": "json", "fields": ["description"] },
-    { "path": ".claude-plugin/marketplace.json", "kind": "json", "fields": ["metadata.description", "plugins[].description"] },
-    { "path": ".claude-plugin/plugin.json", "kind": "json", "fields": ["description"] },
-    { "path": ".cursor-plugin/plugin.json", "kind": "json", "fields": ["description"] },
-    { "path": ".codex-plugin/plugin.json", "kind": "json", "fields": ["description"] },
-    { "path": "gemini-extension.json", "kind": "json", "fields": ["description"] },
-    { "path": "integrations/antigravity/plugin.json", "kind": "json", "fields": ["description"] }
+    {
+      "path": "README.md",
+      "kind": "markdown",
+      "candidates": "list items with a bold lead (- **...**)"
+    },
+    {
+      "path": "docs/README.md",
+      "kind": "markdown",
+      "optional": true,
+      "candidates": "list items with a bold lead",
+      "note": "Docs index. None exists on main at f24a08e (the README links to the external docs site, which lives in the site repo and is out of scope). Scanned automatically once added."
+    },
+    {
+      "path": "docs/index.md",
+      "kind": "markdown",
+      "optional": true,
+      "candidates": "list items with a bold lead",
+      "note": "Alternate docs index name; same handling as docs/README.md."
+    },
+    {
+      "path": "CHANGELOG.md",
+      "kind": "changelog",
+      "historicalThroughVersion": "3.4.0",
+      "candidates": "every top-level list item in a scanned section"
+    },
+    {
+      "path": "package.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "path": ".claude-plugin/marketplace.json",
+      "kind": "json",
+      "fields": [
+        "metadata.description",
+        "plugins[].description"
+      ]
+    },
+    {
+      "path": ".claude-plugin/plugin.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "path": ".cursor-plugin/plugin.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "path": ".codex-plugin/plugin.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "path": "gemini-extension.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "path": "integrations/antigravity/plugin.json",
+      "kind": "json",
+      "fields": [
+        "description"
+      ]
+    }
   ],
   "rules": [
     {
@@ -23,93 +93,251 @@
       "summary": "Flags \"unlimited\" / \"limitless\". Allowed only inside the exact vision line \"One Dev Model. Unlimited Skills. Autonomous Agents.\" when that line or its section heading says direction, vision, Planned, or not available/implemented.",
       "rationale": "Unbounded wording is not a measurable capability. The vision line is approved only as labelled direction.",
       "authority": "PD-64 / PD-3 (resolved) §6.2; PD-70",
-      "examples": { "fails": ["Unlimited skills for every repo."], "passes": ["Direction (not a capability): One Dev Model. Unlimited Skills. Autonomous Agents."] }
+      "examples": {
+        "fails": [
+          "Unlimited skills for every repo."
+        ],
+        "passes": [
+          "Direction (not a capability): One Dev Model. Unlimited Skills. Autonomous Agents."
+        ]
+      }
     },
     {
       "id": "autonomous-capability",
       "summary": "Flags \"autonomous\", \"autonomously\", \"autonomy\". Allowed inside the labelled vision line, or when the word is limited right before it (not, no, never, without, blocks, prevents, refuses, non-).",
       "rationale": "Work is host-driven and stops at mandatory human gates (S22). Describing a control that limits autonomy, such as \"blocks autonomous use of unevaluated skills\" (S20), is not a capability claim.",
       "authority": "PD-64 §6.2; PD-70; audit P27",
-      "examples": { "fails": ["An open-source autonomous SWE pipeline."], "passes": ["A fail-closed eval gate blocks autonomous use of unevaluated skills."] }
+      "examples": {
+        "fails": [
+          "An open-source autonomous SWE pipeline."
+        ],
+        "passes": [
+          "A fail-closed eval gate blocks autonomous use of unevaluated skills."
+        ]
+      }
     },
     {
       "id": "absolute-guarantee",
       "summary": "Flags outcome guarantees: \"nothing ships/merges without\", zero-risk / risk-free, \"100% safe/secure/accurate\", \"never fails/leaks/breaks/hallucinates\", \"cannot be bypassed\", \"no hallucinated\", bullet/tamper/fool-proof, \"fully secure/safe\", \"catches all/every bugs/vulnerabilities\", and \"guarantee(d)\" unless negated (\"not guaranteed\", \"no guarantee\").",
       "rationale": "Describe the control, not the outcome. The approval gate is procedural; an agent with unrestricted shell can still edit local state (audit P3, P4, P9, P24).",
       "authority": "PD-64 §6.4 wording guards; PD-70",
-      "examples": { "fails": ["Nothing ships without a person."], "passes": ["Generic IDE chat transcript capture is not guaranteed.", "approval-wait requires a human approval record."] }
+      "examples": {
+        "fails": [
+          "Nothing ships without a person."
+        ],
+        "passes": [
+          "Generic IDE chat transcript capture is not guaranteed.",
+          "approval-wait requires a human approval record."
+        ]
+      }
     },
     {
       "id": "performance-number",
       "summary": "Flags any token figure (\"0 tokens\", \"~1.5K tokens\"), and, in the same sentence as a performance word (faster, cheaper, cost, tokens, accuracy, success, reduction, savings, efficiency, ...), any percentage, Nx multiplier, or \"N times faster\". Dollar amounts are flagged only next to saving words (save, cheaper, less, lower, reduce, cut).",
       "rationale": "No token, cost-saving, accuracy, or speed numbers until a dated, reproducible scorecard exists; the only allowed performance claim is the dated offline scorecard with the limit \"no agent task-success measurement\". Plain cost reporting (\"Cost | $1.84\" in a fixture receipt) and \"cost attribution\" are features, not performance claims, so they pass. URL-encoded \"%2B\" in badges is not a percentage.",
       "authority": "PD-70 (Q15=a); PD-64 §6.3",
-      "examples": { "fails": ["Cuts token use by 40%.", "L1 replay costs ~1.5K tokens.", "Save $200 per PR."], "passes": ["Cost-attributed decisions.", "| Cost | $1.84 |"] }
+      "examples": {
+        "fails": [
+          "Cuts token use by 40%.",
+          "L1 replay costs ~1.5K tokens.",
+          "Save $200 per PR."
+        ],
+        "passes": [
+          "Cost-attributed decisions.",
+          "| Cost | $1.84 |"
+        ]
+      }
     },
     {
       "id": "sandbox-overclaim",
       "summary": "Flags wording that implies OS or container isolation: container/docker/VM/microVM/OS/kernel isolation or sandbox, \"sandboxed execution/environment/runtime\", \"fully/completely sandboxed or isolated\", \"isolated container/VM/environment\", \"secure sandbox\". Allowed when negated right before (\"not container isolation\") or when the line or section heading says Planned / not implemented.",
       "rationale": "The sandbox is process-level only: argv, minimalChildEnv, policy check per run, no network by default. It is not OS-user or container isolation.",
       "authority": "PD-31",
-      "examples": { "fails": ["Every run executes in an isolated container."], "passes": ["documented limits (cooperative policy hook, process-level sandbox)", "Planned: sandboxed execution environments for verification"] }
+      "examples": {
+        "fails": [
+          "Every run executes in an isolated container."
+        ],
+        "passes": [
+          "documented limits (cooperative policy hook, process-level sandbox)",
+          "Planned: sandboxed execution environments for verification"
+        ]
+      }
     },
     {
       "id": "managed-plane",
       "summary": "Flags wording that implies a managed or hybrid control plane exists: \"control plane\", \"managed/hybrid service/offering/deployment/mode/cloud/tier/platform\", \"SaaS\", \"hosted by us / hosted service / hosted cloud\". Allowed when the line or section heading says Planned / not implemented, or when negated right before (\"no hosted service\"). \"Self-hosted\" and the local \"hosted mode\" / \"hosted runtime\" (separate OS user, docs/hosted-mode.md) are real and pass.",
       "rationale": "Managed and hybrid modes are threat-modelled with a documented limit; managedControlPlaneStatus() returns MANAGED_PLANE_NOT_IMPLEMENTED. Enterprise copy must say \"Planned — not implemented\".",
       "authority": "PD-62 C3; PD-70 (Q16=a)",
-      "examples": { "fails": ["Run it on our managed control plane."], "passes": ["Managed and hybrid modes: Planned — not implemented.", "Hosted mode runs as a separate local OS user."] }
+      "examples": {
+        "fails": [
+          "Run it on our managed control plane."
+        ],
+        "passes": [
+          "Managed and hybrid modes: Planned — not implemented.",
+          "Hosted mode runs as a separate local OS user."
+        ]
+      }
     },
     {
       "id": "autoeng-unlabelled",
       "summary": "Flags \"AutoEng\" (any case, also \"auto-eng\") unless the same line or its section heading says direction, vision, Planned, or not available/implemented.",
       "rationale": "Stage 1 brand is Agentic SWE (MIT engine). AutoEng appears only as labelled direction until trademark clearance (PD-11). Canonical line when mentioned: \"AutoEng, built on the open-source Agentic SWE engine.\"",
       "authority": "PD-70 (Q10=a); PD-11 open",
-      "examples": { "fails": ["AutoEng runs your agents."], "passes": ["Direction: AutoEng, built on the open-source Agentic SWE engine."] }
+      "examples": {
+        "fails": [
+          "AutoEng runs your agents."
+        ],
+        "passes": [
+          "Direction: AutoEng, built on the open-source Agentic SWE engine."
+        ]
+      }
     },
     {
       "id": "stale-catalog-count",
       "summary": "Flags a hand-typed subagent count (\"135+ specialist agents\", \"138 specialist prompts\") that differs from the generated total (scripts/lib/catalog/counts.cjs). Text inside <!-- catalog-counts --> marker blocks is generated and checked by render-catalog-counts --check instead.",
       "rationale": "Counts come from generated sources, never hand-typed; stale counts were flagged in the audit (§4.1) and the proof strip must use generated counts.",
       "authority": "PD-70 claims rules; PD-64 (proof strip regenerated)",
-      "examples": { "fails": ["135+ specialist agents (generated total 138)"], "passes": ["138+ subagents inside a catalog-counts block"] }
+      "examples": {
+        "fails": [
+          "135+ specialist agents (generated total 138)"
+        ],
+        "passes": [
+          "138+ subagents inside a catalog-counts block"
+        ]
+      }
     }
   ],
   "structuralExemptions": [
-    { "id": "changelog-historical", "scope": "CHANGELOG.md sections for versions <= historicalThroughVersion (3.4.0)", "reason": "Released history records what shipped at the time; it is not current product copy. [Unreleased] and every later release section are scanned." },
-    { "id": "register-not-a-surface", "scope": "docs/claims-register.json, docs/claims-register.md", "reason": "The register quotes banned phrases to document the rules; it is not a public capability surface." }
+    {
+      "id": "changelog-historical",
+      "scope": "CHANGELOG.md sections for versions <= historicalThroughVersion (3.4.0)",
+      "reason": "Released history records what shipped at the time; it is not current product copy. [Unreleased] and every later release section are scanned."
+    },
+    {
+      "id": "register-not-a-surface",
+      "scope": "docs/claims-register.json, docs/claims-register.md",
+      "reason": "The register quotes banned phrases to document the rules; it is not a public capability surface."
+    }
   ],
   "exemptions": [],
   "sIds": [
-    { "id": "S1", "title": "Three tracks over one state machine", "files": ["scripts/work-engine.cjs", "state-machine.json", "test/work-engine-tracks.test.js", "test/state-machine-json.test.js"] },
-    { "id": "S2", "title": "/receipt computed from .worklogs/<id>/, no LLM summary", "files": ["scripts/render-receipt.cjs", "test/receipt-extract.test.js", "test/receipt-format.test.js", "test/receipt-cli.test.js"] },
-    { "id": "S3", "title": "Canonical transitions in state-machine.json and CLAUDE.md checked in CI", "files": ["scripts/lib/state-machine-edges.cjs", "test/claude-md-consistency.test.js"] },
-    { "id": "S4", "title": "Acceptance command gate before PR creation", "files": ["scripts/lib/work-engine/acceptance.cjs", "test/work-engine-acceptance.test.js"] },
-    { "id": "S5", "title": "CI parity: work-engine enforces transition and artifact rules", "files": ["scripts/lib/work-engine/engine.cjs", "test/work-engine-cli.test.js", "test/work-engine-apply.test.js"] },
-    { "id": "S7", "title": "Setup refuses non-repo-root, shows plan, confirms, --yes, --dry-run", "files": ["scripts/setup.cjs", "test/setup-cli.test.js"] },
-    { "id": "S9", "title": "Native install and lifecycle adapters per host (fixture tests, not live-host E2E)", "files": ["scripts/setup.cjs", "scripts/host-lifecycle.cjs", "test/host-lifecycle-adapters.test.js", "test/host-parity.test.js"] },
-    { "id": "S11", "title": "Subagent counts generated, not hand-maintained", "files": ["scripts/render-catalog-counts.cjs", "scripts/lib/catalog/counts.cjs", "test/catalog-counts.test.js"] },
-    { "id": "S16", "title": "Policy-as-Code, deterministic merge org > repo > pack", "files": ["scripts/lib/policy/merge.cjs", "scripts/lib/policy/runtime.cjs", "test/policy-merge.test.js", "test/policy-runtime.test.js"] },
-    { "id": "S22", "title": "approval-wait -> completed requires a human approval record", "files": ["scripts/lib/approval/human-approval.cjs", "test/approval-human-gate.test.js"] },
-    { "id": "S25", "title": "Durable local memory", "files": ["scripts/lib/memory", "test/node-sqlite-memory-store.test.js"] }
+    {
+      "id": "S1",
+      "title": "Three tracks over one state machine",
+      "files": [
+        "scripts/work-engine.cjs",
+        "state-machine.json",
+        "test/work-engine-tracks.test.js",
+        "test/state-machine-json.test.js"
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "/receipt computed from .worklogs/<id>/, no LLM summary",
+      "files": [
+        "scripts/render-receipt.cjs",
+        "test/receipt-extract.test.js",
+        "test/receipt-format.test.js",
+        "test/receipt-cli.test.js"
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Canonical transitions in state-machine.json and CLAUDE.md checked in CI",
+      "files": [
+        "scripts/lib/state-machine-edges.cjs",
+        "test/claude-md-consistency.test.js"
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "Acceptance command gate before PR creation",
+      "files": [
+        "scripts/lib/work-engine/acceptance.cjs",
+        "test/work-engine-acceptance.test.js"
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "CI parity: work-engine enforces transition and artifact rules",
+      "files": [
+        "scripts/lib/work-engine/engine.cjs",
+        "test/work-engine-cli.test.js",
+        "test/work-engine-apply.test.js"
+      ]
+    },
+    {
+      "id": "S7",
+      "title": "Setup refuses non-repo-root, shows plan, confirms, --yes, --dry-run",
+      "files": [
+        "scripts/setup.cjs",
+        "test/setup-cli.test.js"
+      ]
+    },
+    {
+      "id": "S9",
+      "title": "Native install and lifecycle adapters per host (fixture tests, not live-host E2E)",
+      "files": [
+        "scripts/setup.cjs",
+        "scripts/host-lifecycle.cjs",
+        "test/host-lifecycle-adapters.test.js",
+        "test/host-parity.test.js"
+      ]
+    },
+    {
+      "id": "S11",
+      "title": "Subagent counts generated, not hand-maintained",
+      "files": [
+        "scripts/render-catalog-counts.cjs",
+        "scripts/lib/catalog/counts.cjs",
+        "test/catalog-counts.test.js"
+      ]
+    },
+    {
+      "id": "S16",
+      "title": "Policy-as-Code, deterministic merge org > repo > pack",
+      "files": [
+        "scripts/lib/policy/merge.cjs",
+        "scripts/lib/policy/runtime.cjs",
+        "test/policy-merge.test.js",
+        "test/policy-runtime.test.js"
+      ]
+    },
+    {
+      "id": "S22",
+      "title": "approval-wait -> completed requires a human approval record",
+      "files": [
+        "scripts/lib/approval/human-approval.cjs",
+        "test/approval-human-gate.test.js"
+      ]
+    },
+    {
+      "id": "S25",
+      "title": "Durable local memory",
+      "files": [
+        "scripts/lib/memory",
+        "test/node-sqlite-memory-store.test.js"
+      ]
+    }
   ],
   "claims": [
-    { "id": "readme-tagline", "surface": "README.md", "quote": "Claude codes your PRs. You review the receipt. Then merge.", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S2" }, { "type": "s-id", "ref": "S22" }] },
-    { "id": "readme-intro-record", "surface": "README.md", "quote": "writes every decision into your repo, and gives you a shareable audit trail", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S5" }, { "type": "s-id", "ref": "S2" }] },
-    { "id": "readme-structured-prs", "surface": "README.md", "quote": "**Structured PRs**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S1" }] },
-    { "id": "readme-cost-attributed", "surface": "README.md", "quote": "**Cost-attributed decisions**", "status": "partial", "gap": "Cost sync is session-scoped: the Stop hook bills the single active work item, and merging subagent transcripts into one work item is not automated (docs/specs/work-item-engine.md, audit P1). \"Every phase has a dollar amount\" reads stronger than that.", "evidence": [{ "type": "test", "ref": "test/transcript-cost.test.js", "name": "syncCostFromTranscript updates state.json cost_used" }, { "type": "file", "ref": "scripts/lib/work-engine/transcript-cost.cjs" }] },
-    { "id": "readme-audit-trail", "surface": "README.md", "quote": "**Audit trail**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S2" }] },
+    { "id": "readme-headline", "surface": "README.md", "quote": "AI engineering work with a record a person can review.", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S2" }, { "type": "s-id", "ref": "S5" }, { "type": "s-id", "ref": "S22" }] },
+    { "id": "readme-intro-state", "surface": "README.md", "quote": "keeps the work item's state, history, and evidence in your repository under `.worklogs/`", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S5" }] },
+    { "id": "readme-intro-human", "surface": "README.md", "quote": "stops for a human before work counts as approved", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S22" }] },
+    { "id": "readme-structured-work", "surface": "README.md", "quote": "**Structured work**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S1" }, { "type": "s-id", "ref": "S5" }] },
+    { "id": "readme-human-gate", "surface": "README.md", "quote": "**Human approval gate**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S22" }, { "type": "test", "ref": "test/approval-human-gate.test.js", "name": "blocks approval-wait → completed without an approval record" }] },
+    { "id": "readme-recorded-work", "surface": "README.md", "quote": "**Recorded work**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S5" }, { "type": "test", "ref": "test/transcript-cost.test.js", "name": "syncCostFromTranscript updates state.json cost_used" }] },
+    { "id": "readme-receipt", "surface": "README.md", "quote": "**Receipt**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S2" }] },
+    { "id": "readme-setup-refuses", "surface": "README.md", "quote": "It refuses a subdirectory", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S7" }, { "type": "test", "ref": "test/setup-cli.test.js", "name": "setup refuses a subdirectory of a repository" }] },
     { "id": "readme-receipt-not-llm", "surface": "README.md", "quote": "they are not an LLM summary", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S2" }] },
     { "id": "readme-transitions-ci", "surface": "README.md", "quote": "(checked in CI)", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S3" }] },
     { "id": "readme-policy-hook", "surface": "README.md", "quote": "reports `policy_hook` per host", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S9" }, { "type": "s-id", "ref": "S16" }] },
-    { "id": "readme-setup-refuses", "surface": "README.md", "quote": "It refuses any other directory", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S7" }, { "type": "test", "ref": "test/setup-cli.test.js", "name": "setup refuses a subdirectory of a repository" }] },
     { "id": "readme-acceptance-gate", "surface": "README.md", "quote": "refuses the step when it does not exit 0", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S4" }] },
     { "id": "readme-auto-selected", "surface": "README.md", "quote": "**Auto-selected** from", "status": "partial", "gap": "Routing writes an advisory Catalog Routing section; invoking a subagent is still prompt-driven by the host session (audit P5).", "evidence": [{ "type": "test", "ref": "test/feasibility-catalog-route.test.js", "name": "formats and upserts Catalog Routing section" }] },
     { "id": "readme-state-over-chat", "surface": "README.md", "quote": "**State over chat**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S5" }] },
     { "id": "readme-evidence", "surface": "README.md", "quote": "**Evidence** — tie claims", "status": "partial", "gap": "templates/evidence-standard.md is a template; no linter enforces it on work-item artifacts (audit P22).", "evidence": [{ "type": "file", "ref": "templates/evidence-standard.md" }] },
     { "id": "readme-ci-parity", "surface": "README.md", "quote": "**CI parity**", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S5" }] },
     { "id": "readme-security-limits", "surface": "README.md", "quote": "documented limits (cooperative policy hook, process-level sandbox)", "status": "supported", "evidence": [{ "type": "file", "ref": "SECURITY.md" }, { "type": "test", "ref": "test/child-env.test.js", "name": "minimalChildEnv does not inherit GITHUB_TOKEN" }] },
-
     { "id": "changelog-review-assignment", "surface": "CHANGELOG.md", "quote": "**GitHub review assignment (M1.3):**", "status": "supported", "evidence": [{ "type": "test", "ref": "test/github-connector.test.js", "name": "GitHub review assignment (requestReviewers, M1.3)" }] },
     { "id": "changelog-bump-version-cjs", "surface": "CHANGELOG.md", "quote": "**`scripts/bump-version.cjs`:**", "status": "supported", "evidence": [{ "type": "file", "ref": "scripts/bump-version.cjs" }, { "type": "file", "ref": "bench/corpus/oracle-version-check/task.json" }] },
     { "id": "changelog-risk-flags", "surface": "CHANGELOG.md", "quote": "**Human-only approval with risk flags (OWASP ASI09):**", "status": "supported", "evidence": [{ "type": "test", "ref": "test/approval-risk-flags.test.js", "name": "flags security-sensitive paths" }, { "type": "test", "ref": "test/approval-human-gate.test.js", "name": "CLI work approve refuses inside an agent session" }] },
@@ -121,7 +349,6 @@
     { "id": "changelog-resolve-policy", "surface": "CHANGELOG.md", "quote": "`resolvePolicy(repoRoot, packRoot)` loads `config/default-policy.json` from `packRoot`", "status": "supported", "evidence": [{ "type": "test", "ref": "test/policy-runtime.test.js", "name": "resolvePolicy(repo, pluginRoot)" }] },
     { "id": "changelog-skill-source-slashes", "surface": "CHANGELOG.md", "quote": "Skill `source` metadata always uses forward slashes", "status": "supported", "evidence": [{ "type": "file", "ref": "scripts/generate-skills.cjs" }, { "type": "test", "ref": "test/generate-skills-metadata.test.js" }] },
     { "id": "changelog-frontmatter-crlf", "surface": "CHANGELOG.md", "quote": "Frontmatter extractor accepts CRLF", "status": "supported", "evidence": [{ "type": "test", "ref": "test/parse-frontmatter-crlf.test.js" }] },
-
     { "id": "npm-description", "surface": "package.json", "quote": "install as a plugin (marketplace or --plugin-dir)", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S9" }, { "type": "file", "ref": ".claude-plugin/plugin.json" }] },
     { "id": "marketplace-catalog", "surface": ".claude-plugin/marketplace.json", "quote": "Claude Code marketplace catalog for the agentic-swe SWE pipeline", "status": "supported", "evidence": [{ "type": "file", "ref": ".claude-plugin/marketplace.json" }] },
     { "id": "marketplace-plugin", "surface": ".claude-plugin/marketplace.json", "quote": "structured phases, human gates, three tracks (lean / standard / rigorous)", "status": "supported", "evidence": [{ "type": "s-id", "ref": "S1" }, { "type": "s-id", "ref": "S22" }, { "type": "s-id", "ref": "S11" }] },

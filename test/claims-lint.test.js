@@ -323,7 +323,8 @@ describe('claims-lint on this repository', () => {
   });
 
   it('the stale-count rule is armed with the generated total on this repo', () => {
-    assert.ok(Number.isInteger(run().catalogTotal) && run().catalogTotal > 0);
+    const { catalogTotal } = run();
+    assert.ok(Number.isInteger(catalogTotal) && catalogTotal > 0);
   });
 
   it('the CLI exit code and --json report agree with run()', () => {
