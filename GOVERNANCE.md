@@ -80,4 +80,5 @@ Proposed additions (not created yet; the maintainer adds them if triage volume n
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to propose changes
 - [`SUPPORT.md`](SUPPORT.md): where to ask for help and what response to expect
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability privately
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): expected behavior in project spaces (Contributor Covenant 2.1)
 - [`DCO.md`](DCO.md): the sign-off text
