@@ -57,6 +57,6 @@ Read ${CLAUDE_PLUGIN_ROOT}/phases/implementation.md → execute implementation p
 
 ## Specialist Agents
 
-135+ subagent prompts live under `${CLAUDE_PLUGIN_ROOT}/agents/subagents/`. Each file
+The <!-- catalog-counts:start kind=short-total -->138+ subagents<!-- catalog-counts:end --> live under `${CLAUDE_PLUGIN_ROOT}/agents/subagents/`. Each file
 contains a system prompt with role, tools, and model recommendations.
 Invoke via Gemini agent dispatch with the prompt content as context.
