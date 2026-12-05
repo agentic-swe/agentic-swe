@@ -151,6 +151,7 @@
     "replay-context-pack": "node scripts/replay-context-pack.cjs",
     "descent": "node scripts/descent.cjs",
     "model-conformance": "node scripts/model-conformance.cjs",
+    "release:prepare": "node scripts/release-prepare.cjs --dry-run",
     "version:check": "bash scripts/bump-version.sh check",
     "version:bump": "bash scripts/bump-version.sh bump"
   },

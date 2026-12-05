@@ -1,0 +1,9 @@
+{
+  "name": "release-prepare-fixture",
+  "version": "1.2.3",
+  "private": true,
+  "scripts": {
+    "test": "node run-tests.cjs",
+    "verify": "node verify.cjs"
+  }
+}
