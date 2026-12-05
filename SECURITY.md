@@ -25,6 +25,7 @@ Useful details to include: the affected version or commit, the component (for ex
 - We will tell you whether we consider it in scope and keep you informed as we work on it.
 - Fixes ship on `main` and in the next release tag. We will credit you in the advisory or release notes if you want that.
 - This is a volunteer-run project, so fix timelines depend on severity and maintainer availability.
+- Severity levels and the steps the maintainer follows are in [`docs/ops/incident-response.md`](docs/ops/incident-response.md).
 
 ## Disclosure
 
