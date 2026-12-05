@@ -14,6 +14,8 @@ PR templates: [default](.github/PULL_REQUEST_TEMPLATE.md) · [skill](.github/PUL
 
 Full skill contribution guide: [`docs/skill-contribution.md`](docs/skill-contribution.md).
 
+Who reviews and merges, and how issues are triaged: [`GOVERNANCE.md`](GOVERNANCE.md). Where to ask for help: [`SUPPORT.md`](SUPPORT.md).
+
 ## Developer Certificate of Origin (PD-36)
 
 This project uses **DCO 1.1** (no CLA). By contributing you certify the statements in [`DCO.md`](DCO.md) (also at https://developercertificate.org/).
