@@ -1,0 +1,723 @@
+{
+  "version": 1,
+  "skills": {
+    "cat-team-internal": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-team-internal",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-team-internal 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "7f515f508a26299968a917054f61b09d06798f3870a3c58cc9552b2ca41e93d5"
+          },
+          "path": "skills/cat-team-internal/1.0.0",
+          "status": "active",
+          "visibility": "team",
+          "tag": "skill/cat-team-internal/v1.0.0",
+          "tenant_id": "pilot-t1",
+          "org_id": "org-a",
+          "team_id": "team-x"
+        }
+      ]
+    },
+    "cat-public-active": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-public-active",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-public-active 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "Apache-2.0",
+              "upstream_repo": "example-org/upstream-skills"
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "46a6fdba76e6d22f279b923918bd61e918e8e367d90bfb2b95e87e15a620fbbc"
+          },
+          "path": "skills/cat-public-active/1.0.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-public-active/v1.0.0"
+        },
+        {
+          "manifest": {
+            "name": "cat-public-active",
+            "version": "1.1.0",
+            "description": "Catalog fixture cat-public-active 1.1.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "Apache-2.0",
+              "upstream_repo": "example-org/upstream-skills"
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "bc2cb751d354809075badc9ed12c4e70462dc724653f344941406b5f2b8fe537"
+          },
+          "path": "skills/cat-public-active/1.1.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-public-active/v1.1.0"
+        }
+      ]
+    },
+    "cat-private-secret": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-private-secret",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-private-secret 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "ca539ba7cd70637f8f61d989db40d9cb4f8de8484c99cd46fc82957a7c16e6cd"
+          },
+          "path": "skills/cat-private-secret/1.0.0",
+          "status": "active",
+          "visibility": "private",
+          "tag": "skill/cat-private-secret/v1.0.0",
+          "tenant_id": "pilot-t1",
+          "owner_id": "user-1"
+        }
+      ]
+    },
+    "cat-public-deprecated": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-public-deprecated",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-public-deprecated 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "9ce298f783cb00ec812b13d128e7fbf4f0e3cac7a7dff51075a5e709ebef65dd"
+          },
+          "path": "skills/cat-public-deprecated/1.0.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-public-deprecated/v1.0.0"
+        },
+        {
+          "manifest": {
+            "name": "cat-public-deprecated",
+            "version": "2.0.0",
+            "description": "Catalog fixture cat-public-deprecated 2.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "71b8d901e688394c320eeff0c08482193864cd12cad767853e2eebd7c56d9606"
+          },
+          "path": "skills/cat-public-deprecated/2.0.0",
+          "status": "deprecated",
+          "visibility": "public",
+          "tag": "skill/cat-public-deprecated/v2.0.0",
+          "deprecated_reason": "superseded"
+        }
+      ]
+    },
+    "cat-org-internal": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-org-internal",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-org-internal 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "9415249c45b8713628fe2d95d8b496e82bdd2bf2757ee849c99de5b2982dd4ae"
+          },
+          "path": "skills/cat-org-internal/1.0.0",
+          "status": "active",
+          "visibility": "organization",
+          "tag": "skill/cat-org-internal/v1.0.0",
+          "tenant_id": "pilot-t1",
+          "org_id": "org-a"
+        }
+      ]
+    },
+    "cat-public-revoked": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-public-revoked",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-public-revoked 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "f29f813eb1b78355c703a0f9b6f0facc5475e4b801b4c3d50f0926d83ac083bf"
+          },
+          "path": "skills/cat-public-revoked/1.0.0",
+          "status": "revoked",
+          "visibility": "public",
+          "tag": "skill/cat-public-revoked/v1.0.0",
+          "revoked_reason": "malicious"
+        }
+      ]
+    },
+    "cat-public-revoked-list": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-public-revoked-list",
+            "version": "0.9.0",
+            "description": "Catalog fixture cat-public-revoked-list 0.9.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "a408f1b76bee7d21c420c1d93d3a79d8781050e41dbd165b879b4fc9028e2bb6"
+          },
+          "path": "skills/cat-public-revoked-list/0.9.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-public-revoked-list/v0.9.0"
+        },
+        {
+          "manifest": {
+            "name": "cat-public-revoked-list",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-public-revoked-list 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "e7c83bf4aa114af5fb9b6fae8b4634ede686765793e953eee09cd76ec0b659ea"
+          },
+          "path": "skills/cat-public-revoked-list/1.0.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-public-revoked-list/v1.0.0"
+        }
+      ]
+    },
+    "cat-mixed": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-mixed",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-mixed 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "873bcca9821031f9b1de13db2bc64ae7baecef0bfaeb35d4aaf94a3eb422909d"
+          },
+          "path": "skills/cat-mixed/1.0.0",
+          "status": "active",
+          "visibility": "public",
+          "tag": "skill/cat-mixed/v1.0.0"
+        },
+        {
+          "manifest": {
+            "name": "cat-mixed",
+            "version": "2.0.0",
+            "description": "Catalog fixture cat-mixed 2.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "2656cf3e8dd89987baae9b03130a4fdd9ba45e0890655f4b99af9e6e83ec3e8b"
+          },
+          "path": "skills/cat-mixed/2.0.0",
+          "status": "active",
+          "visibility": "private",
+          "tag": "skill/cat-mixed/v2.0.0",
+          "tenant_id": "pilot-t1",
+          "owner_id": "user-1"
+        }
+      ]
+    },
+    "cat-unknown-visibility": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-unknown-visibility",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-unknown-visibility 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "ba1b278eb2b0b283de60280fd690f473058ac8bb3758cd8cb7935250505c9553"
+          },
+          "path": "skills/cat-unknown-visibility/1.0.0",
+          "status": "active",
+          "visibility": "galaxy",
+          "tag": "skill/cat-unknown-visibility/v1.0.0"
+        }
+      ]
+    },
+    "cat-legacy-public": {
+      "versions": [
+        {
+          "manifest": {
+            "name": "cat-legacy-public",
+            "version": "1.0.0",
+            "description": "Catalog fixture cat-legacy-public 1.0.0",
+            "kind": "prompt",
+            "inputs": [
+              {
+                "name": "task",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "outputs": [
+              {
+                "name": "result",
+                "type": "string"
+              }
+            ],
+            "dependencies": [],
+            "permissions": [],
+            "runtime": {
+              "node": ">=22.0.0"
+            },
+            "compatibility": {
+              "pack": "^3.4.0"
+            },
+            "validation": {
+              "rules": [
+                "schema",
+                "digest-pin"
+              ]
+            },
+            "provenance": {
+              "origin": "third-party",
+              "license": "MIT",
+              "authors": [
+                "fixture-author"
+              ]
+            },
+            "maintainer": "fixture-maintainer",
+            "digest": "0ff319c4d7b040dbc66f20ed3ca8241ec6946e08cce75d3dc178b9ec23483ca2"
+          },
+          "path": "skills/cat-legacy-public/1.0.0",
+          "status": "active",
+          "tag": "skill/cat-legacy-public/v1.0.0"
+        }
+      ]
+    }
+  }
+}

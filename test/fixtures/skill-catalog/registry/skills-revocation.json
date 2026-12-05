@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "name": "cat-public-revoked",
+      "version": "1.0.0",
+      "digest": "f29f813eb1b78355c703a0f9b6f0facc5475e4b801b4c3d50f0926d83ac083bf",
+      "revoked_at": "2026-12-01T00:00:00.000Z",
+      "revoked_by": "fixture",
+      "tag": "skill/cat-public-revoked/v1.0.0"
+    },
+    {
+      "name": "cat-public-revoked-list",
+      "version": "1.0.0",
+      "digest": "e7c83bf4aa114af5fb9b6fae8b4634ede686765793e953eee09cd76ec0b659ea",
+      "revoked_at": "2026-12-01T00:00:00.000Z",
+      "revoked_by": "fixture",
+      "tag": "skill/cat-public-revoked-list/v1.0.0"
+    },
+    {
+      "name": "cat-private-secret",
+      "version": "1.0.0",
+      "digest": "ca539ba7cd70637f8f61d989db40d9cb4f8de8484c99cd46fc82957a7c16e6cd",
+      "revoked_at": "2026-12-01T00:00:00.000Z",
+      "revoked_by": "fixture",
+      "tag": "skill/cat-private-secret/v1.0.0"
+    }
+  ]
+}
