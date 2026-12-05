@@ -86,6 +86,12 @@ describe('AE-044a committed catalog', () => {
     assert.equal(r.ok, true);
   });
 
+  it('npm run verify runs the catalog freshness check', () => {
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+    assert.match(scripts.verify, /node scripts\/skill-catalog\.cjs --check(?:\s|$)/);
+    assert.equal(scripts['catalog:skills'], 'node scripts/skill-catalog.cjs');
+  });
+
   it('first-party entries carry version history, validation, maintainer, digest, origin', () => {
     const { catalog } = renderCatalogOutputs({ repoRoot: REPO_ROOT, tags: [] });
     assert.equal(catalog.skills.length, 10);
