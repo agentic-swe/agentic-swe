@@ -327,6 +327,12 @@ describe('claims-lint on this repository', () => {
     assert.ok(Number.isInteger(catalogTotal) && catalogTotal > 0);
   });
 
+  it('package.json exposes npm run claims:lint and keeps it out of verify (npm test enforces it)', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+    assert.equal(pkg.scripts['claims:lint'], 'node scripts/claims-lint.cjs');
+    assert.ok(!pkg.scripts.verify.includes('claims-lint'));
+  });
+
   it('the CLI exit code and --json report agree with run()', () => {
     const res = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts/claims-lint.cjs'), '--json'], { cwd: REPO_ROOT, encoding: 'utf8' });
     const report = JSON.parse(res.stdout);

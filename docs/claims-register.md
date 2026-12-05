@@ -3,7 +3,7 @@
 Every public capability claim on the scanned surfaces maps to evidence: an S-id from the M0.6 marketing and product audit, a test file (and test name), or a source file. A lint rejects banned phrasing on the same surfaces.
 
 - **Source of truth:** [`claims-register.json`](claims-register.json) holds surfaces, rules, exemptions, S-ids, and claims. This page explains it and does not repeat the claim list.
-- **Lint:** `node scripts/claims-lint.cjs` (add `--json` for a machine-readable report). `test/claims-lint.test.js` runs it in `npm test`.
+- **Lint:** `npm run claims:lint` or `node scripts/claims-lint.cjs` (add `--json` for a machine-readable report). `test/claims-lint.test.js` runs it in `npm test`.
 - **Authority:** PD-70 claims rules, PD-64 / PD-3 approved positioning, PD-31 process-level sandbox, PD-62 C3 managed plane not implemented.
 
 ## Scanned surfaces
