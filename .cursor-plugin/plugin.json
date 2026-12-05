@@ -1,7 +1,7 @@
 {
   "name": "agentic-swe",
   "version": "3.4.0",
-  "description": "Autonomous SWE pipeline for Claude Code, Cursor, and compatible hosts — Hypervisor policy, structured phases, human gates, and 135+ specialist agents",
+  "description": "Governed SWE pipeline for Claude Code, Cursor, and compatible hosts — Hypervisor policy, structured phases, human gates, and 138+ specialist agents",
   "author": {
     "name": "Suraj Gupta",
     "email": "10187486+surajSFDC@users.noreply.github.com"
