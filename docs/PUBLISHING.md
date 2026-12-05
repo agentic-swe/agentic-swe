@@ -2,6 +2,8 @@
 
 This repo ships **one markdown pack** with multiple install surfaces: Claude Code (Git marketplace), optional **npm** tarball (**scoped** package), Cursor local plugins, and other hosts.
 
+**Releases** (version choice, release candidates, draft GitHub releases, evidence bundle, `SHA256SUMS`, who publishes) follow **[`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md)**. Agents and scripts never create or push git tags, never publish a GitHub release, and never run `npm publish`; the founder publishes.
+
 ## Claude Code — custom Git marketplace
 
 The canonical catalog lives in **`.claude-plugin/marketplace.json`** on **`main`** in **`agentic-swe/agentic-swe`**. Consumers add:
@@ -11,14 +13,9 @@ The canonical catalog lives in **`.claude-plugin/marketplace.json`** on **`main`
 /plugin install agentic-swe@agentic-swe-catalog
 ```
 
-**To publish an update:** merge **`main`**, keep **`package.json`** and marketplace/plugin versions in sync (**`npm run version:bump`** / **`bash scripts/bump-version.sh bump <semver>`**), run **`npm test`**, push. Users refresh the marketplace and reinstall or pin **`agentic-swe@<version>`**.
+**To ship an update:** the release PR keeps **`package.json`** and marketplace/plugin versions in sync (**`npm run version:bump`** / **`bash scripts/bump-version.sh bump <semver>`**) and merges to **`main`** with **`npm test`** and **`npm run verify`** green. Users refresh the marketplace and reinstall or pin **`agentic-swe@<version>`**.
 
-Optional **git tag** for humans and docs (not required for Git marketplace discovery):
-
-```bash
-git tag -a vX.Y.Z -m "agentic-swe vX.Y.Z"
-git push origin vX.Y.Z
-```
+**Git tags** are not required for Git marketplace discovery. A release tag (`vX.Y.Z`, `vX.Y.Z-rc.N`) is created only when the founder publishes the draft GitHub release; see [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#release-sequence).
 
 ## Claude Code — Anthropic plugin directory (optional)
 
@@ -36,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/instal
 irm https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.ps1 | iex
 ```
 
-The installers download the requested Git ref, install production dependencies under the user's home directory, and create a durable `agentic-swe` command. Publishing requires only merging the verified changes to `main`; it does not require npm credentials. Before merging, run `npm run verify`, `npm test`, and the installer tests.
+The installers download the requested Git ref, install production dependencies under the user's home directory, and create a durable `agentic-swe` command. They do not need npm credentials. Today the default ref is `main`, so merged changes reach installer users directly; before merging, run `npm run verify`, `npm test`, and the installer tests. *Planned:* the default moves to the latest release tag with its checksum, and `main` needs an explicit `AGENTIC_SWE_REF=main` (see [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#sha256sums-and-checksums)).
 
 ### Verified installs
 
@@ -51,7 +48,7 @@ AGENTIC_SWE_SHA256=670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.sh)"
 ```
 
-The default ref is still `main`, which has no fixed checksum. To make a release the default, set both values in the same change and let `test/tool-install.test.js` check them:
+The default ref is still `main`, which has no fixed checksum. To make a release the default (after the founder has published it), set both values in the same change and let `test/tool-install.test.js` check them:
 
 ```bash
 TAG=vX.Y.Z
@@ -89,40 +86,37 @@ npm test
 
 Do **not** remove the repo `.npmrc` to “fix” a corporate mirror — keep public-registry installs reproducible for CI and contributors.
 
-**New maintainers — read this first:** [First time on npm: create the scope](#first-time-on-npm-create-the-scope). The **`@agentic-swe`** org must exist on [npmjs.com](https://www.npmjs.com/) before the first **`npm publish`**; otherwise you get **`404 Scope not found`**.
+**New maintainers — read this first:** [First time on npm: create the scope](#first-time-on-npm-create-the-scope). The **`@agentic-swe`** org must exist on [npmjs.com](https://www.npmjs.com/) before the first publish; otherwise publishing fails with **`404 Scope not found`**.
 
-The **unscoped** name **`agentic-swe`** on the public npm registry is **not** this project (different publisher). This pack publishes as:
+The **unscoped** name **`agentic-swe`** on the public npm registry is **not** this project (different publisher). This pack is installed as:
 
 ```bash
 npm install -g @agentic-swe/agentic-swe --registry=https://registry.npmjs.org/
 ```
 
-**Maintainers:** create/use an npm account with publish rights to the **`@agentic-swe`** scope (npm org must match or scope ownership must allow your user).
+### How npm releases are published
 
-```bash
-npm login --registry=https://registry.npmjs.org/
-npm publish --registry=https://registry.npmjs.org/
-```
+Nobody runs **`npm publish`** (or **`npm dist-tag`**, **`npm deprecate`**, **`npm unpublish`**) from a laptop or an agent session. npm releases are published only by a GitHub Actions **trusted-publishing** workflow (OIDC, with provenance, `actions/setup-node` only) that runs in a protected environment; the founder configures the npm trusted publisher and approves each run. Release candidates go to the dist-tag **`next`**, final releases to **`latest`** ([`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#release-sequence)). *Planned — that workflow is not in the repo yet, so nothing is published to npm until it lands.*
 
-**`prepublishOnly`** runs **`version:check`** + **`verify`** (does not run the full **`npm test`** suite — run **`npm test`** locally before publishing).
+**`prepublishOnly`** runs **`version:check`** + **`verify`** (it does not run the full **`npm test`** suite; the release evidence bundle records the `npm test` result for the release commit).
 
 ### First time on npm: create the scope
 
-A **scope** like **`@agentic-swe`** is backed by an **npm org** (or a user scope). Pushing a scoped package only works if that scope **already exists** and your account may **publish** to it.
+A **scope** like **`@agentic-swe`** is backed by an **npm org** (or a user scope). Publishing a scoped package only works if that scope **already exists** and the publisher may **publish** to it. These are founder steps on [npmjs.com](https://www.npmjs.com/):
 
-1. Log in: [npmjs.com](https://www.npmjs.com/) (same account as **`npm whoami`**).
+1. Log in with the account that owns the project.
 2. **Create an organization** named **`agentic-swe`** (or use [npm’s org docs](https://docs.npmjs.com/creating-an-organization) if the name is taken — then you would need a different scope and a package rename; see below).
-3. Under the org **Members** / **Teams**, grant your user **publish** access (or publish with an automation token scoped to that org, per npm settings).
+3. Configure the package's **trusted publisher** (this repository and the publishing workflow) instead of handing out publish tokens.
 
-Until step 2 succeeds, **`npm publish`** fails with:
+Until step 2 succeeds, a publish fails with:
 
 ```text
 404 Scope not found — PUT ... /@agentic-swe%2fagentic-swe
 ```
 
-That is **not** a bug in this repo; the registry had no **`@agentic-swe`** scope yet. After the org exists and your user can publish, **`npm publish`** succeeds.
+That is **not** a bug in this repo; the registry had no **`@agentic-swe`** scope yet.
 
-**If you cannot get the `agentic-swe` org name on npm:** choose another available scope (e.g. tied to your npm username), bump **`package.json`** **`name`** to **`@your-scope/agentic-swe`**, run **`scripts/bump-version.sh`** only if needed (name change does not affect version files), update **`README`** / **`docs/PUBLISHING.md`** install lines, and publish under that scope.
+**If you cannot get the `agentic-swe` org name on npm:** choose another available scope (e.g. tied to your npm username), bump **`package.json`** **`name`** to **`@your-scope/agentic-swe`**, run **`scripts/bump-version.sh`** only if needed (name change does not affect version files), update **`README`** / **`docs/PUBLISHING.md`** install lines, and configure the trusted publisher for that scope.
 
 The packed tarball **excludes** **`agents/plugin-runtime/brainstorm-server/node_modules`** (see **`package.json`** **`files`**). Install brainstorm deps when needed: **`npm ci --prefix agents/plugin-runtime/brainstorm-server`**.
 
@@ -162,4 +156,4 @@ All of these must match **`package.json`** **`version`**:
 - **`.cursor-plugin/plugin.json`**
 - **`gemini-extension.json`**
 
-Run **`npm run version:check`** after edits.
+Run **`npm run version:check`** after edits. The README version badge is checked separately by `test/readme-version-badge.test.js`.
