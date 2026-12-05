@@ -77,6 +77,7 @@
     "skill-external-publish": "node scripts/skill-external-publish.cjs",
     "catalog:lint": "node scripts/catalog-lint.cjs",
     "catalog:counts": "node scripts/render-catalog-counts.cjs",
+    "claims:lint": "node scripts/claims-lint.cjs",
     "catalog:route": "node scripts/catalog-route.cjs",
     "catalog:index": "node scripts/catalog-index.cjs",
     "catalog:skills": "node scripts/skill-catalog.cjs",
