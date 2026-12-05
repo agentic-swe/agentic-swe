@@ -132,7 +132,7 @@ test('README host table policy-hook claims match host-adapters.json', () => {
 });
 
 test('README and plugin manifests make no autonomy capability claim', () => {
-  for (const rel of PUBLIC_FILES) {
+  for (const rel of [...PUBLIC_FILES, 'package.json']) {
     const text = read(rel);
     assert.doesNotMatch(text, /autonomous/i, `${rel} claims autonomy`);
     assert.doesNotMatch(text, /nothing ships without/i, `${rel} uses absolute shipping wording`);
