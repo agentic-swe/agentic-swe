@@ -60,6 +60,10 @@ function renderShortTotal(counts) {
   return `${counts.total}+ subagents`;
 }
 
+function renderManifestCount(counts) {
+  return `${counts.total}+ specialist agents`;
+}
+
 module.exports = {
   CATEGORY_LABELS,
   computeCatalogCounts,
@@ -69,4 +73,5 @@ module.exports = {
   renderBadgeLine,
   renderTotalLine,
   renderShortTotal,
+  renderManifestCount,
 };

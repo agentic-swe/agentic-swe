@@ -5,11 +5,11 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const { computeCatalogCounts, renderInline, renderTable } = require('../scripts/lib/catalog/counts.cjs');
-const { rewriteOne, parseArgs } = require('../scripts/render-catalog-counts.cjs');
+const { rewriteTarget, parseArgs } = require('../scripts/render-catalog-counts.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const SUBAGENTS_ROOT = path.join(REPO_ROOT, 'agents', 'subagents');
-const DEFAULT_TARGETS = ['README.md', 'references/deferred/hypervisor-deferred.md', 'AGENTS.md', 'commands/subagent.md'];
+const DEFAULT_TARGETS = parseArgs(['node', 'script']).targets;
 
 test('computeCatalogCounts matches the actual filesystem', () => {
   const counts = computeCatalogCounts(SUBAGENTS_ROOT);
@@ -39,14 +39,26 @@ test('all marker-bearing default targets are in sync (no drift)', () => {
   const counts = computeCatalogCounts(SUBAGENTS_ROOT);
   const drifted = [];
   for (const rel of DEFAULT_TARGETS) {
-    const abs = path.resolve(REPO_ROOT, rel);
-    const result = rewriteOne(abs, counts);
+    const result = rewriteTarget(rel, counts, REPO_ROOT);
     if (result.status === 'changed') drifted.push(rel);
     if (result.status === 'missing' || result.status === 'no-marker') {
       drifted.push(`${rel} (${result.status})`);
     }
   }
   assert.deepEqual(drifted, [], `drift detected — run: npm run catalog:counts`);
+});
+
+test('default targets include the README, gemini reference, and JSON plugin manifests', () => {
+  for (const rel of ['README.md', 'references/gemini-tools.md', '.claude-plugin/plugin.json',
+    '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', 'gemini-extension.json']) {
+    assert.ok(DEFAULT_TARGETS.includes(rel), `${rel} missing from default targets`);
+  }
+});
+
+test('rewriteTarget routes a ./-prefixed manifest path to the manifest rewriter', () => {
+  const counts = computeCatalogCounts(SUBAGENTS_ROOT);
+  const result = rewriteTarget('./gemini-extension.json', counts, REPO_ROOT);
+  assert.notEqual(result.reason, 'no catalog-counts:start block found');
 });
 
 test('parseArgs handles --check and --target', () => {
