@@ -197,7 +197,7 @@ Run setup from the root of the git repository you want to configure. It refuses 
 
 Codex requires approval of repository/plugin hooks. Windsurf hooks are disabled in Restricted Mode. Copilot hooks cover CLI and coding-agent environments; generic IDE chat transcript capture is not guaranteed. The VS Code extension performs automatic memory maintenance but cannot read another extension's private transcript. Cline, Roo, Continue, Junie/JetBrains, Zed, and similar hosts can use `AGENTS.md` plus the MCP fallback in [`integrations/fallback/README.md`](integrations/fallback/README.md).
 
-→ [Host install guides and compatibility matrix](docs/hosts/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
+→ [Host install guides and compatibility matrix](docs/hosts/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Golden path](docs/golden-path.md) (first run on a sample project)
 
 ---
 
