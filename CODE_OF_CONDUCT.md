@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at **TODO(founder): designate enforcement contact**. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at a [private GitHub security advisory](https://github.com/agentic-swe/agentic-swe/security/advisories/new) (private vulnerability reporting) addressed to the maintainer, @surajSFDC, or in [GitHub Discussions](https://github.com/agentic-swe/agentic-swe/discussions) for non-sensitive matters. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

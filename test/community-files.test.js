@@ -145,6 +145,9 @@ test('CODE_OF_CONDUCT is Contributor Covenant 2.1 verbatim apart from the enforc
   assert.ok(contact, 'enforcement contact sentence not found');
   assert.notEqual(contact[2].trim(), '', 'enforcement contact is blank');
   assert.notEqual(contact[2], '[INSERT CONTACT METHOD]', 'template placeholder left in place');
+  assert.doesNotMatch(contact[2], /TODO/i, 'enforcement contact still a TODO');
+  assert.match(contact[2], /security\/advisories\/new/, 'enforcement contact must offer the private advisory channel');
+  assert.doesNotMatch(contact[2], /[\w.+-]+@[\w-]+\.[\w.]+/, 'no email address is designated for enforcement');
   const normalized = coc.replace(COC_CONTACT_RE, '$1[INSERT CONTACT METHOD]$3');
   const digest = crypto.createHash('sha256').update(normalized).digest('hex');
   assert.equal(digest, CONTRIBUTOR_COVENANT_2_1_SHA256, 'CODE_OF_CONDUCT.md differs from the official 2.1 text');
