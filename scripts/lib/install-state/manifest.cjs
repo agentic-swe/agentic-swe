@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256File } = require('./hash.cjs');
+const { setupError } = require('./setup-errors.cjs');
 
 const RUNTIME_FILES = new Set([
   'jev.json', 'memory.sqlite', 'memory.sqlite-shm', 'memory.sqlite-wal',
@@ -25,12 +26,12 @@ function readManifest(destination) {
   try {
     const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!manifest || manifest.schema_version !== 1 || !Array.isArray(manifest.files)) {
-      throw new Error('corrupt manifest');
+      throw setupError('SETUP_CORRUPT_MANIFEST', 'corrupt manifest');
     }
     return manifest;
   } catch (error) {
     if (error.message === 'corrupt manifest') throw error;
-    throw new Error('corrupt manifest');
+    throw setupError('SETUP_CORRUPT_MANIFEST', 'corrupt manifest');
   }
 }
 
