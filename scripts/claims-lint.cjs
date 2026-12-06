@@ -11,6 +11,10 @@
  *      entries in scanned sections, manifest descriptions) is mapped to a claim;
  *   4. every exemption is narrow, has a reason, and still matches something.
  *
+ * Launch copy (AE-046d, PD-71) is scanned too: every `*.md` directly under
+ * docs/launch/ and docs/launch/drafts/ gets rule 1 without claim mapping, and
+ * each draft must open with a DRAFT banner (the founder posts, agents draft).
+ *
  * Usage:
  *   node scripts/claims-lint.cjs            # human-readable report, exit 1 on any problem
  *   node scripts/claims-lint.cjs --json     # machine-readable report
@@ -22,6 +26,11 @@ const { computeCatalogCounts } = require('./lib/catalog/counts.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const REGISTER_REL = 'docs/claims-register.json';
+const LAUNCH_DIRS = Object.freeze([
+  { dir: 'docs/launch', draft: false },
+  { dir: 'docs/launch/drafts', draft: true },
+]);
+const DRAFT_BANNER = /^>\s*\*\*DRAFT\b/;
 
 const VISION_LINE = 'One Dev Model. Unlimited Skills. Autonomous Agents.';
 const LABEL = /\b(?:direction|vision|planned|not (?:yet )?(?:available|implemented))\b/i;
@@ -275,7 +284,7 @@ function unitsFor(surface, text) {
           && compareVersions(section, historicalThrough) <= 0) return;
     }
 
-    const candidate = !fenced && (surface.kind === 'changelog'
+    const candidate = !fenced && surface.mapClaims !== false && (surface.kind === 'changelog'
       ? /^-\s+\S/.test(line)
       : /^\s*[-*]\s+\*\*/.test(line));
     out.push({ line, lineNo: i + 1, heading, generatedBlock: isGenerated, candidate });
@@ -302,6 +311,24 @@ function resolveField(obj, field) {
 
 function normalize(s) {
   return String(s).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Launch copy surfaces found on disk (not listed in the register).
+ * @returns {{ path: string, kind: 'markdown', mapClaims: false, draft: boolean }[]}
+ */
+function launchSurfaces(root) {
+  const out = [];
+  for (const { dir, draft } of LAUNCH_DIRS) {
+    const abs = path.join(root, dir);
+    if (!fs.existsSync(abs)) continue;
+    for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.isFile() && e.name.endsWith('.md')) {
+        out.push({ path: `${dir}/${e.name}`, kind: 'markdown', mapClaims: false, draft });
+      }
+    }
+  }
+  return out;
 }
 
 function loadRegister(root) {
@@ -390,7 +417,9 @@ function run({ root = ROOT, register } = {}) {
   }
 
   const scanned = [];
-  for (const surface of reg.surfaces || []) {
+  const registered = new Set((reg.surfaces || []).map((s) => s.path));
+  const allSurfaces = [...(reg.surfaces || []), ...launchSurfaces(root).filter((s) => !registered.has(s.path))];
+  for (const surface of allSurfaces) {
     const abs = path.join(root, surface.path);
     if (!fs.existsSync(abs)) {
       if (!surface.optional) errors.push(`required surface missing: ${surface.path}`);
@@ -398,6 +427,12 @@ function run({ root = ROOT, register } = {}) {
     }
     scanned.push(surface.path);
     const text = fs.readFileSync(abs, 'utf8');
+    if (surface.draft) {
+      const first = text.split(/\r?\n/).find((l) => l.trim() !== '');
+      if (!first || !DRAFT_BANNER.test(first)) {
+        errors.push(`${surface.path}: launch draft must open with a "> **DRAFT" banner (agents draft, the founder posts; PD-71)`);
+      }
+    }
     let units;
     try {
       units = unitsFor(surface, text);
@@ -457,4 +492,6 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { RULES, VISION_LINE, lintLine, unitsFor, validateRegister, run, compareVersions, REGISTER_REL };
+module.exports = {
+  RULES, VISION_LINE, lintLine, unitsFor, validateRegister, run, compareVersions, launchSurfaces, REGISTER_REL, LAUNCH_DIRS,
+};
