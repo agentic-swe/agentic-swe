@@ -11,6 +11,12 @@
  * set against listRegistrySkills. Any divergence fails closed.
  * Tags only annotate versions already known to be public; a tag never adds a
  * version or a skill, so a private skill's tag cannot leak into the catalog.
+ *
+ * AE-044c provenance: every listed version carries the SHA-256 recomputed from its
+ * SKILL.md by the caller; a missing file or any mismatch with the manifest/registry
+ * digest throws. Third-party registry versions list an `approval_ref` only when the
+ * caller's M3-F5 verification (approval/approval-ref-verify.cjs) succeeded for a ref
+ * bound to that exact digest; otherwise the version is marked unverified.
  */
 
 const fs = require('node:fs');
@@ -31,7 +37,7 @@ const {
 const { validateSkillManifest } = require('./skill-manifest.cjs');
 
 const SCHEMA_PATH = path.join(__dirname, '..', '..', '..', 'schemas', 'skill-catalog.schema.json');
-const CATALOG_VERSION = 1;
+const CATALOG_VERSION = 2;
 const GENERATOR = 'scripts/skill-catalog.cjs';
 const PUBLIC_VIEWER = Object.freeze({ catalog: 'public' });
 const SOURCE_FIRST_PARTY = 'first-party-library';
@@ -52,6 +58,31 @@ const VALIDATION_UNREVIEWED = 'unreviewed';
 const VALIDATION_FAILED = 'failed';
 
 const STATE_SEVERITY = Object.freeze({ [STATUS_ACTIVE]: 0, [STATUS_DEPRECATED]: 1, [STATUS_REVOKED]: 2 });
+
+const ORIGIN_THIRD_PARTY = 'third-party';
+const APPROVAL_VERIFIED = 'verified';
+const APPROVAL_UNVERIFIED = 'unverified';
+const APPROVAL_NOT_REQUIRED = 'not-required';
+const TAG_PRESENT = 'present';
+const TAG_NOT_CREATED = 'not-created';
+
+/**
+ * Release-level provenance. Static on purpose: npm provenance stays "pending" until
+ * the founder-approved trusted-publishing workflow exists and has published.
+ */
+const RELEASE_PROVENANCE = Object.freeze({
+  archives: Object.freeze({
+    checksums_file: 'SHA256SUMS',
+    produced_by: 'npm run release:prepare',
+    verify_command: 'shasum -a 256 -c SHA256SUMS',
+    scope: 'per-release source archives attached to the GitHub release',
+  }),
+  npm: Object.freeze({
+    status: 'pending',
+    attestation: null,
+    note: 'waits for the founder-approved npm trusted-publishing workflow; no npm provenance attestation exists yet',
+  }),
+});
 
 let cachedValidator = null;
 
@@ -163,6 +194,115 @@ function hasApprovedReview(log, name, version, digest) {
   );
 }
 
+/**
+ * Distinct non-blank approval refs logged on publish events for this exact digest (sorted,
+ * so log order never changes the result). A ref logged for another digest does not count.
+ */
+function approvalRefsFor(log, name, version, digest) {
+  const refs = new Set();
+  for (const ev of log || []) {
+    if (
+      ev &&
+      ev.action === 'publish' &&
+      String(ev.name || '') === name &&
+      String(ev.version || '') === version &&
+      String(ev.digest || '').trim().toLowerCase() === digest
+    ) {
+      const ref = nonBlank(ev.approval_ref);
+      if (ref) refs.add(ref);
+    }
+  }
+  return [...refs].sort();
+}
+
+function requiresApproval(manifest) {
+  const origin = manifest && manifest.provenance && manifest.provenance.origin;
+  return String(origin || '').trim().toLowerCase() === ORIGIN_THIRD_PARTY;
+}
+
+/**
+ * Approval refs the caller must verify (M3-F5) before building: public third-party
+ * registry versions only. Non-public versions are never verified or listed.
+ * @param {{ index: object, log?: object[] } | null} registry
+ * @returns {Array<{ name: string, version: string, digest: string, refs: string[] }>}
+ */
+function listApprovalRequests(registry) {
+  const out = [];
+  const skills = registry && registry.index && registry.index.skills;
+  if (!skills || typeof skills !== 'object' || Array.isArray(skills)) return out;
+  for (const name of Object.keys(skills).sort()) {
+    const entry = skills[name];
+    if (!entry || !Array.isArray(entry.versions)) continue;
+    for (const v of entry.versions) {
+      if (!isPublicCatalogVersion(v) || !requiresApproval(v.manifest)) continue;
+      const version = String(v.manifest.version);
+      const digest = String(v.manifest.digest || '').trim().toLowerCase();
+      out.push({ name, version, digest, refs: approvalRefsFor(registry.log, name, version, digest) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Re-verify the content digest: SHA-256 recomputed from SKILL.md (and the stored
+ * manifest.json digest, when the source keeps one) must equal the declared digest.
+ * @param {string} where
+ * @param {string} name
+ * @param {string} version
+ * @param {string} digest declared (manifest / registry index) digest
+ * @param {{ file?: string, digest?: string|null, manifest_digest?: string|null, error?: string } | undefined} content
+ */
+function verifyContentDigest(where, name, version, digest, content) {
+  const recomputed = content && nonBlank(content.digest);
+  if (!content || !nonBlank(content.file) || !recomputed) {
+    const why = content && content.error ? ` (${content.error})` : '';
+    throw catalogError('CATALOG_CONTENT_MISSING', `${where} ${name}@${version}: skill content not readable${why}; cannot re-verify digest`);
+  }
+  if (recomputed.toLowerCase() !== digest) {
+    throw catalogError(
+      'CATALOG_DIGEST_MISMATCH',
+      `${where} ${name}@${version}: recomputed SKILL.md digest ${recomputed.slice(0, 12)}… does not match declared digest ${digest.slice(0, 12)}…`
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(content, 'manifest_digest')) {
+    const stored = nonBlank(content.manifest_digest);
+    if (!stored || stored.toLowerCase() !== digest) {
+      const shown = stored ? `${stored.slice(0, 12)}…` : content.error ? `(${content.error})` : '(blank)';
+      throw catalogError(
+        'CATALOG_DIGEST_MISMATCH',
+        `${where} ${name}@${version}: stored manifest.json digest ${shown} does not match declared digest ${digest.slice(0, 12)}…`
+      );
+    }
+  }
+  return { algorithm: 'sha256', value: digest, recomputed_from: String(content.file).trim(), verified: true };
+}
+
+/**
+ * Approval provenance for one version. Fail closed: a required approval is verified
+ * only when a verification result with ok === true exists for one of its refs.
+ * @param {boolean} required
+ * @param {string[]} refs
+ * @param {Array<{ ref: string, ok: boolean, kind?: string, code?: string }> | undefined} results
+ */
+function approvalProvenance(required, refs, results) {
+  if (!required) return { required: false, status: APPROVAL_NOT_REQUIRED, ref: null, kind: null, code: null };
+  const unverified = (code) => ({ required: true, status: APPROVAL_UNVERIFIED, ref: null, kind: null, code });
+  if (!refs.length) return unverified('APPROVAL_REQUIRED');
+  const byRef = new Map();
+  for (const r of results || []) {
+    if (r && typeof r.ref === 'string') byRef.set(r.ref, r);
+  }
+  let firstCode = null;
+  for (const ref of refs) {
+    const r = byRef.get(ref);
+    if (r && r.ok === true && (r.kind === 'work' || r.kind === 'github_pr')) {
+      return { required: true, status: APPROVAL_VERIFIED, ref, kind: r.kind, code: null };
+    }
+    if (!firstCode) firstCode = r ? nonBlank(r.code) || 'APPROVAL_REF_INVALID' : 'APPROVAL_NOT_CHECKED';
+  }
+  return unverified(firstCode);
+}
+
 function sourceFromSkillMd(skillMd) {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(skillMd || ''));
   if (!fm) return null;
@@ -218,6 +358,11 @@ function collectCandidates(inputs) {
       prior.indexStatus = record.indexStatus;
     }
     if (!prior.derivedFrom && record.derivedFrom) prior.derivedFrom = record.derivedFrom;
+    // Approval is required if any source requires it; never dropped by a merge.
+    if (record.approvalRequired && !prior.approvalRequired) {
+      prior.approvalRequired = true;
+      prior.approvalRefs = record.approvalRefs;
+    }
     // A registry review never masks a first-party verified/failed result.
     if (prior.validation.status === VALIDATION_UNREVIEWED && record.validation.status === VALIDATION_REVIEWED) {
       prior.validation = record.validation;
@@ -235,11 +380,15 @@ function collectCandidates(inputs) {
       // First-party skills ship in the MIT pack; they still pass the same public predicate.
       if (!isPublicCatalogVersion({ manifest, visibility: row.visibility })) continue;
       const digest = assertPublicManifest(name, manifest, 'first-party');
+      const content = verifyContentDigest('first-party', name, String(manifest.version), digest, row.content);
       const verification = row.verification || { ok: false, errors: ['verification missing'] };
       const source = sourceFromSkillMd(row.skillMd);
       put(name, String(manifest.version), {
         manifest,
         digest,
+        content,
+        approvalRequired: false,
+        approvalRefs: [],
         sources: [SOURCE_FIRST_PARTY],
         indexStatus: STATUS_ACTIVE,
         derivedFrom: source && source.startsWith(VOLTAGENT_SOURCE_PREFIX) ? { ...VOLTAGENT_DERIVED } : null,
@@ -272,13 +421,24 @@ function collectCandidates(inputs) {
         const manifest = v.manifest;
         const version = String(manifest.version);
         const digest = assertPublicManifest(name, manifest, 'registry');
+        const content = verifyContentDigest(
+          'registry',
+          name,
+          version,
+          digest,
+          reg.content ? reg.content[`${name}@${version}`] : undefined
+        );
         const status = indexStatus(v);
         if (status !== STATUS_REVOKED) registryNonRevoked.add(name);
         const upstream = nonBlank(manifest.provenance && manifest.provenance.upstream_repo);
         const reviewed = hasApprovedReview(reg.log, name, version, digest);
+        const approvalRequired = requiresApproval(manifest);
         put(name, version, {
           manifest,
           digest,
+          content,
+          approvalRequired,
+          approvalRefs: approvalRequired ? approvalRefsFor(reg.log, name, version, digest) : [],
           sources: [SOURCE_REGISTRY],
           indexStatus: status,
           derivedFrom: upstream
@@ -315,13 +475,19 @@ function collectCandidates(inputs) {
  *     skills: Array<{ name: string, manifest: object, skillMd?: string, verification: { ok: boolean, errors?: string[] } }> },
  *   registry?: null | { index: object, revocation?: object, log?: object[] },
  *   tags?: null | Array<{ ref: string, name: string, version: string, commit: string|null }>,
+ *   approvals?: null | Record<string, Array<{ ref: string, ok: boolean, kind?: string, code?: string }>>,
  * }} inputs
+ *   First-party rows and `registry.content["<name>@<version>"]` carry
+ *   `{ file, digest, manifest_digest? }` recomputed from the skill files (see
+ *   skill-catalog-sources.cjs). `approvals` is keyed "<name>@<version>" with M3-F5
+ *   results for the refs from listApprovalRequests.
  * @returns {object}
  */
 function buildPublicCatalog(inputs = {}) {
   const byName = collectCandidates(inputs);
   const revoked = revokedKeySet(inputs.registry && inputs.registry.revocation);
   const tags = tagMap(inputs.tags);
+  const approvals = inputs.approvals && typeof inputs.approvals === 'object' ? inputs.approvals : {};
 
   const skills = [];
   for (const name of [...byName.keys()].sort()) {
@@ -332,6 +498,8 @@ function buildPublicCatalog(inputs = {}) {
       const state = revoked.has(`${name}@${version}`) ? STATUS_REVOKED : rec.indexStatus;
       const ref = gitTagRef(name, version);
       const tag = tags.get(`${name}@${version}`);
+      const commit = tag && tag.commit ? tag.commit : null;
+      const key = `${name}@${version}`;
       versions.push({
         rec,
         out: {
@@ -341,9 +509,18 @@ function buildPublicCatalog(inputs = {}) {
           digest: rec.digest,
           tag: ref,
           tag_present: Boolean(tag),
-          commit: tag && tag.commit ? tag.commit : null,
+          commit,
           validation_status: rec.validation.status,
           sources: [...rec.sources],
+          provenance: {
+            content_digest: { ...rec.content },
+            git: { tag: ref, status: tag ? TAG_PRESENT : TAG_NOT_CREATED, commit },
+            approval: approvalProvenance(
+              rec.approvalRequired,
+              rec.approvalRefs,
+              Object.prototype.hasOwnProperty.call(approvals, key) ? approvals[key] : undefined
+            ),
+          },
         },
       });
     }
@@ -369,6 +546,7 @@ function buildPublicCatalog(inputs = {}) {
         rules: head.rec.validation.rules,
         errors: head.rec.validation.errors,
       },
+      provenance: { version: head.out.version, ...structuredClone(head.out.provenance) },
       versions: versions.map((v) => v.out),
     });
   }
@@ -390,6 +568,7 @@ function buildPublicCatalog(inputs = {}) {
       deprecated: skills.filter((s) => s.state === STATUS_DEPRECATED).length,
       revoked: skills.filter((s) => s.state === STATUS_REVOKED).length,
     },
+    release_provenance: structuredClone(RELEASE_PROVENANCE),
     skills,
   };
 
@@ -406,6 +585,12 @@ function serializeCatalogJson(catalog) {
 
 function mdCell(value) {
   return String(value == null ? '' : value).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function approvalLabel(a) {
+  if (a.status === APPROVAL_VERIFIED) return `verified (\`${mdCell(a.ref)}\`, ${a.kind})`;
+  if (a.status === APPROVAL_UNVERIFIED) return `unverified (${a.code})`;
+  return 'not required (first-party or not an external contribution)';
 }
 
 function originLabel(entry) {
@@ -458,6 +643,30 @@ function renderCatalogMarkdown(catalog) {
     'Version history lists the canonical git tag `skill/<name>/v<version>` for each version. ' +
       '"Tag present" is read from the repository at generation time; "no" means the tag has not been created yet.'
   );
+  lines.push('');
+  lines.push('## Provenance');
+  lines.push('');
+  lines.push(
+    '- Content digest: every listed version\'s SHA-256 is recomputed from its `SKILL.md` body when the catalog is generated ' +
+      'and compared with the manifest (and registry) digest. A missing file or any mismatch stops generation; no catalog is written.'
+  );
+  lines.push(
+    '- Git tag and commit: the commit is shown only when the tag `skill/<name>/v<version>` exists in the repository. ' +
+      '"not created" means the tag does not exist yet.'
+  );
+  lines.push(
+    '- Approval: third-party skills need an `approval_ref` (a merged pull request or a human-approved work item) ' +
+      'logged for the exact digest. It is listed only after it is verified again when the catalog is generated. ' +
+      'Otherwise the version is marked `unverified` and no reference is shown. ' +
+      'The generator works offline, so pull-request references are reported as `unverified` (`APPROVAL_REF_UNVERIFIABLE`). ' +
+      'First-party skills ship in the pack through the maintainer-merged pull request flow and are marked `not-required`.'
+  );
+  const rp = catalog.release_provenance;
+  lines.push(
+    `- Release archives: \`${rp.archives.checksums_file}\` is produced by \`${rp.archives.produced_by}\` for the ${rp.archives.scope}; ` +
+      `check a download with \`${rp.archives.verify_command}\`.`
+  );
+  lines.push(`- npm provenance: ${rp.npm.status} — ${rp.npm.note}.`);
   for (const s of catalog.skills) {
     lines.push('');
     lines.push(`## ${s.name}`);
@@ -482,13 +691,19 @@ function renderCatalogMarkdown(catalog) {
     if (s.validation.rules.length) lines.push(`- Validation rules: ${s.validation.rules.map((r) => `\`${r}\``).join(', ')}`);
     for (const e of s.validation.errors) lines.push(`- Validation error: ${mdCell(e)}`);
     lines.push(`- Content digest (SHA-256): \`${s.digest}\``);
+    const p = s.provenance;
+    lines.push(`- Digest re-verified from: \`${mdCell(p.content_digest.recomputed_from)}\` (version ${mdCell(p.version)})`);
+    lines.push(
+      `- Git tag: \`${mdCell(p.git.tag)}\` — ${p.git.status === TAG_PRESENT ? `commit \`${p.git.commit}\`` : 'not created yet'}`
+    );
+    lines.push(`- Approval: ${approvalLabel(p.approval)}`);
     lines.push('');
-    lines.push('| Version | State | Validation | Tag | Tag present | Commit | Digest |');
-    lines.push('|---|---|---|---|---|---|---|');
+    lines.push('| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |');
+    lines.push('|---|---|---|---|---|---|---|---|');
     for (const v of s.versions) {
       lines.push(
         `| ${mdCell(v.version)} | ${v.state} | ${v.validation_status} | \`${mdCell(v.tag)}\` | ${v.tag_present ? 'yes' : 'no'} | ` +
-          `${v.commit ? `\`${v.commit.slice(0, 12)}\`` : '—'} | \`${v.digest.slice(0, 12)}\` |`
+          `${v.commit ? `\`${v.commit.slice(0, 12)}\`` : '—'} | \`${v.digest.slice(0, 12)}\` | ${v.provenance.approval.status} |`
       );
     }
   }
@@ -507,10 +722,18 @@ module.exports = {
   VALIDATION_REVIEWED,
   VALIDATION_UNREVIEWED,
   VALIDATION_FAILED,
+  APPROVAL_VERIFIED,
+  APPROVAL_UNVERIFIED,
+  APPROVAL_NOT_REQUIRED,
+  RELEASE_PROVENANCE,
   validateCatalog,
   isPublicCatalogVersion,
   compareVersionsDesc,
   sourceFromSkillMd,
+  approvalRefsFor,
+  listApprovalRequests,
+  verifyContentDigest,
+  approvalProvenance,
   buildPublicCatalog,
   serializeCatalogJson,
   renderCatalogMarkdown,

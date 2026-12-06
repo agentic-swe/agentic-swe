@@ -1,0 +1,1 @@
+cat-private-secret@1.0.0

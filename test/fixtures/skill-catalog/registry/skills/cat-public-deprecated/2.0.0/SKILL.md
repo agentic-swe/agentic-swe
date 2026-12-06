@@ -1,0 +1,1 @@
+cat-public-deprecated@2.0.0

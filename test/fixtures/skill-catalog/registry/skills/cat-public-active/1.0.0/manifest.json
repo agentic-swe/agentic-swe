@@ -1,0 +1,40 @@
+{
+  "name": "cat-public-active",
+  "version": "1.0.0",
+  "description": "Catalog fixture cat-public-active 1.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "Apache-2.0",
+    "upstream_repo": "example-org/upstream-skills"
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "46a6fdba76e6d22f279b923918bd61e918e8e367d90bfb2b95e87e15a620fbbc"
+}
