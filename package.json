@@ -154,6 +154,7 @@
     "descent": "node scripts/descent.cjs",
     "model-conformance": "node scripts/model-conformance.cjs",
     "release:prepare": "node scripts/release-prepare.cjs --dry-run",
+    "installer:pin": "node scripts/installer-pin.cjs",
     "version:check": "bash scripts/bump-version.sh check",
     "version:bump": "bash scripts/bump-version.sh bump"
   },
