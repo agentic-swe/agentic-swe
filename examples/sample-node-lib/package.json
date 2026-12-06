@@ -1,0 +1,13 @@
+{
+  "name": "sample-node-lib",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample library for trying Agentic SWE on a small Node module; not published to npm.",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
