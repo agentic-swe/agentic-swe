@@ -9,11 +9,16 @@
  * meant is rejected instead of guessed: tabs, document markers, anchors,
  * aliases, tags, flow collections, duplicate keys, inline comments,
  * YAML 1.1 booleans (yes/no/on/off), null, and unquoted numbers.
+ *
+ * `{ integers: true }` additionally reads plain decimal integers (`0`, `2`,
+ * `15`) as numbers, for files such as `.github/dependabot.yml` whose schema
+ * requires them. Other numeric-looking scalars are still rejected.
  */
 
 const KEY_RE = /^([A-Za-z_][A-Za-z0-9_-]*):(?: (.*))?$/;
 const AMBIGUOUS_PLAIN = /^(?:yes|no|on|off|y|n|null|~)$/i;
 const NUMERIC_PLAIN = /^[-+]?(?:\d|\.\d)|^0[xob]/i;
+const DECIMAL_INT = /^(?:0|[1-9]\d{0,8})$/;
 const INDICATOR_START = /^[[\]{}&*!|>%@`#?,'"]|^- |^-$/;
 
 class YamlSubsetError extends Error {
@@ -23,7 +28,8 @@ class YamlSubsetError extends Error {
   }
 }
 
-function parseYamlSubset(text, file = '<input>') {
+function parseYamlSubset(text, file = '<input>', options = {}) {
+  const integers = options.integers === true;
   const raw = text.replace(/\r\n/g, '\n').split('\n');
   const lines = raw.map((s, idx) => {
     const indent = s.match(/^ */)[0].length;
@@ -67,6 +73,7 @@ function parseYamlSubset(text, file = '<input>') {
     if (value === 'true') return true;
     if (value === 'false') return false;
     if (AMBIGUOUS_PLAIN.test(value)) fail(line, `ambiguous plain scalar ${JSON.stringify(value)}; quote it`);
+    if (integers && DECIMAL_INT.test(value)) return Number(value);
     if (NUMERIC_PLAIN.test(value)) fail(line, `numeric-looking plain scalar ${JSON.stringify(value)}; quote it`);
     return value;
   }

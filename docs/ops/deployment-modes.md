@@ -6,17 +6,25 @@
 
 ---
 
+## Runtime status (read first)
+
+The mode helpers in `scripts/lib/deployment/modes.cjs` are tested as library behavior in this repo. They are not applied by the CLI or work engine at runtime: no `bin/`, `scripts/`, hook, or engine code path loads them; only `test/deployment-modes.test.js` does. Installing the pack does not filter an agent's environment or network, and it does not contact a remote. Operators must enforce the equivalent at their runner and network. Managed and hybrid planes remain not implemented (Planned — not implemented).
+
+`test/deployment-modes-runtime-status.test.js` fails if any non-test file starts loading `modes.cjs`; if that happens on purpose, update this section and the "Tested vs limit" rows below in the same PR.
+
+---
+
 ## Mode summary
 
-| Mode | Ops owner | Tested in-repo | Documented limits (not faked) |
+| Mode | Ops owner | Tested in-repo (library behavior only; not applied at runtime) | Documented limits (not faked) |
 |---|---|---|---|
 | **self-hosted** | Install operator | Tenant store path isolation; cross-tenant path non-collision | OS-user/ACL hardening; physical host compromise |
-| **private runners** | Runner operator + install operator | Env allow-list filter; network host allow-list (deny-by-default) | CI vendor isolation; ephemeral VM/container boundaries |
-| **managed** | Vendor (not available here) | *None* — no managed plane in this pack | Multi-tenant hosted isolation; central credential custody; remote policy push / fleet attestation |
-| **hybrid** | Install operator + optional remote operator | Fail closed when remote stub absent / unreachable / denies | Production remote SLOs; mutual auth to a real managed plane |
+| **private runners** | Runner operator + install operator | Env allow-list filter; network host allow-list (deny-by-default) | Runtime env/egress enforcement (operator's runner and network); CI vendor isolation; ephemeral VM/container boundaries |
+| **managed** | Vendor (not available here) | *None* (Planned — not implemented) | Multi-tenant hosted isolation; central credential custody; remote policy push / fleet attestation |
+| **hybrid** | Install operator + optional remote operator | Fail closed when remote stub absent / unreachable / denies (stub only) | Planned — not implemented: any real remote, production remote SLOs, mutual auth |
 
 Code catalog: `scripts/lib/deployment/modes.cjs` (`modeCatalog()`).  
-Tests: `test/deployment-modes.test.js`.
+Tests: `test/deployment-modes.test.js`, `test/deployment-modes-runtime-status.test.js`.
 
 ---
 
@@ -39,6 +47,7 @@ Tests: `test/deployment-modes.test.js`.
 ### Tested vs limit
 
 - **Tested:** `AE-041a: self-hosted tenant path isolation`.
+- **Runtime:** tested as library behavior in this repo; not applied by the CLI or work engine at runtime. Operators must enforce the equivalent (separate store volumes, OS-user and filesystem ACL boundaries) on their host.
 - **Limit:** Full OS sandbox / separate-user journal ownership (see hosted-mode doc).
 
 ---
@@ -62,6 +71,7 @@ Tests: `test/deployment-modes.test.js`.
 ### Tested vs limit
 
 - **Tested:** `AE-041a: private-runner env allow-list`; `AE-041a: private-runner network allow-list`.
+- **Runtime:** tested as library behavior in this repo; not applied by the CLI or work engine at runtime. Nothing in the pack passes a running agent's environment or network through `PRIVATE_RUNNER_PROFILE`. Operators must enforce the equivalent env allow-list and egress allow-list at their runner and network.
 - **Limit:** GitHub Actions / Buildkite / k8s job isolation itself.
 
 ---
@@ -86,6 +96,7 @@ Tests: `test/deployment-modes.test.js`.
 - **Tested:** *nothing that claims managed isolation exists.*
 - **Documented limit:** `managedControlPlaneStatus()` returns `MANAGED_PLANE_NOT_IMPLEMENTED`.
 - **Test:** `AE-041a: managed mode is documented limit only (no fake plane)`.
+- **Runtime:** that status is tested as library behavior in this repo; not applied by the CLI or work engine at runtime. The managed plane remains Planned — not implemented.
 
 ---
 
@@ -106,6 +117,7 @@ Tests: `test/deployment-modes.test.js`.
 ### Tested vs limit
 
 - **Tested:** `AE-041a: hybrid fail-closed against stub remote`.
+- **Runtime:** tested as library behavior in this repo against a stub remote; not applied by the CLI or work engine at runtime (the engine never contacts a remote). Operators must enforce the equivalent fail-closed rule at their network. The hybrid plane remains Planned — not implemented.
 - **Limit:** Real managed remote availability, mTLS, and fleet policy sync.
 
 ---
