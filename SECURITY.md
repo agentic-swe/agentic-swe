@@ -31,6 +31,10 @@ Useful details to include: the affected version or commit, the component (for ex
 
 Please give us a reasonable chance to fix an issue before you disclose it publicly, and do not access data that is not yours while testing. We will not take action against good-faith research that follows this policy. We prefer coordinated disclosure: we publish a GitHub security advisory once a fix is available, or earlier if there is active exploitation.
 
+## Skills
+
+Skills are code and instructions that agents run, so a malicious or vulnerable skill is a security issue. Report it privately, the same way as any other vulnerability (see above). [`docs/skill-contribution.md`](docs/skill-contribution.md#reporting-a-malicious-or-vulnerable-skill) explains what to include in the report, who reviews skill contributions, and how a skill version is revoked. A revoked version is shown as `revoked` in the next build of the [public skill catalog](docs/catalog/skills.md).
+
 ## Scope and known limits
 
 These are design limits we document rather than vulnerabilities. Reports that only restate them will be closed with a pointer here, but we welcome reports of ways to get around the protections that do exist.
