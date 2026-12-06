@@ -1,0 +1,42 @@
+{
+  "name": "cat-public-deprecated",
+  "version": "1.0.0",
+  "description": "Catalog fixture cat-public-deprecated 1.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "MIT",
+    "authors": [
+      "fixture-author"
+    ]
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "9ce298f783cb00ec812b13d128e7fbf4f0e3cac7a7dff51075a5e709ebef65dd"
+}

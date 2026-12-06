@@ -14,6 +14,8 @@ code: SETUP_NOT_REPO_ROOT (see docs/troubleshooting.md#setup_not_repo_root)
 
 Find the code below. Each entry gives the cause and the resolution. `agentic-swe doctor --json` includes the same `code` on every check.
 
+The `code:` lines were added after release 3.4.0. If `agentic-swe version` prints 3.4.0 or earlier, setup and doctor print the message without a code; find the entry whose cause matches the message. The default installer installs the latest published release, so it can be older than this page ([install the CLI](hosts/README.md#install-the-cli)).
+
 When setup fails after it has started writing, it rolls back the files it created or changed in that run, so you can fix the cause and run it again. Plugin registrations already made through the `claude` CLI are not undone. Run `agentic-swe setup --dry-run` first to see the plan without writing anything.
 
 If your problem is not listed here, ask in [GitHub Discussions](https://github.com/agentic-swe/agentic-swe/discussions) or open an [issue](https://github.com/agentic-swe/agentic-swe/issues) with the full `setup` / `doctor` output ([`SUPPORT.md`](../SUPPORT.md)). Report vulnerabilities privately ([`SECURITY.md`](../SECURITY.md)).

@@ -1,0 +1,42 @@
+{
+  "name": "cat-public-revoked-list",
+  "version": "1.0.0",
+  "description": "Catalog fixture cat-public-revoked-list 1.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "MIT",
+    "authors": [
+      "fixture-author"
+    ]
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "e7c83bf4aa114af5fb9b6fae8b4634ede686765793e953eee09cd76ec0b659ea"
+}
