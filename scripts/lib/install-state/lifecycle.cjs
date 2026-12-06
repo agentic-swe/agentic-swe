@@ -4,6 +4,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sha256File } = require('./hash.cjs');
 const { classifyDestination, readManifest, writeManifest } = require('./manifest.cjs');
+const { setupError } = require('./setup-errors.cjs');
+
+function requireManifest(destination, command) {
+  const manifest = readManifest(destination);
+  if (manifest) return manifest;
+  throw setupError(
+    'SETUP_MANIFEST_NOT_FOUND',
+    `no install manifest found at ${path.join(destination, 'install-state.json')}; ${command} changed nothing. ` +
+      'Setup has not installed a portable host in this repository, or only Claude Code or Cursor was configured (they install outside the repository).',
+  );
+}
 
 function copyOwned(packRoot, destination, relative) {
   const source = path.join(packRoot, relative);
@@ -49,8 +60,7 @@ function repair({ destination, packRoot, packFiles, dryRun }) {
 }
 
 function updateInstalled({ destination, packRoot, packFiles, dryRun }) {
-  const manifest = readManifest(destination);
-  if (!manifest) throw new Error('corrupt manifest');
+  const manifest = requireManifest(destination, 'update');
   const changes = [];
   for (const file of manifest.files) {
     if (!packFiles.has(file.path)) continue;
@@ -65,8 +75,7 @@ function updateInstalled({ destination, packRoot, packFiles, dryRun }) {
 }
 
 function uninstall({ destination, dryRun }) {
-  const manifest = readManifest(destination);
-  if (!manifest) throw new Error('corrupt manifest');
+  const manifest = requireManifest(destination, 'uninstall');
   const changes = [];
   const drifted = [];
   for (const file of manifest.files) {
