@@ -18,6 +18,7 @@ const {
 const { resolveProfile } = require('./lib/install-state/profiles.cjs');
 
 const { SUPPORTED_HOSTS, PORTABLE_ENTRIES, commandExists, detectHosts } = require('./lib/install-state/hosts.cjs');
+const { setupError, setupErrorCode, troubleshootingRef } = require('./lib/install-state/setup-errors.cjs');
 
 function usage() {
   console.log(`agentic-swe setup
@@ -61,17 +62,17 @@ function parseArgs(argv) {
     else if (arg === '--allow-non-git') opts.allowNonGit = true;
     else if (arg === '--accept-risk') {
       const reason = argv[i + 1];
-      if (!reason || reason.startsWith('--')) throw new Error('--accept-risk requires a reason');
+      if (!reason || reason.startsWith('--')) throw setupError('SETUP_ACCEPT_RISK_REASON', '--accept-risk requires a reason');
       opts.acceptRisk = argv[++i];
     } else if (arg === '--profile' && argv[i + 1]) opts.profile = argv[++i];
     else if (arg === '--with' && argv[i + 1]) opts.withCapabilities.push(argv[++i]);
     else if (arg === '--help' || arg === '-h') opts.help = true;
-    else throw new Error(`unknown option: ${arg}`);
+    else throw setupError('SETUP_UNKNOWN_OPTION', `unknown option: ${arg}`);
   }
   if (opts.hosts.includes('all')) opts.hosts = [...SUPPORTED_HOSTS];
   opts.hosts = [...new Set(opts.hosts)];
   const invalid = opts.hosts.filter((host) => !SUPPORTED_HOSTS.includes(host));
-  if (invalid.length) throw new Error(`unsupported host: ${invalid.join(', ')}`);
+  if (invalid.length) throw setupError('SETUP_UNSUPPORTED_HOST', `unsupported host: ${invalid.join(', ')}`);
   return opts;
 }
 
@@ -99,7 +100,7 @@ function gateSetup(packRoot, target, acceptRisk, destination, entries = PORTABLE
   // whole target repository — unrelated docs elsewhere in the repo must never false-block setup.
   const scan = scanSurfaces({ roots: [destination], plannedWrites: plannedPackWrites(packRoot, entries) });
   if (scan.summary.status !== 'blocked') return scan;
-  if (!acceptRisk) throw new Error('critical agent-surface findings');
+  if (!acceptRisk) throw setupError('SETUP_AGENT_SURFACE_BLOCKED', 'critical agent-surface findings');
   const receipts = path.join(destination, 'install-receipts');
   const receiptsDirExisted = fs.existsSync(receipts);
   fs.mkdirSync(receipts, { recursive: true });
@@ -261,7 +262,7 @@ function installJsonAdapter(source, destination, transaction) {
       added = jsonAdditions(current, incoming);
       if (transaction) recordModified(transaction, destination, original);
     } catch {
-      throw new Error(`cannot merge non-JSON host adapter safely: ${destination}`);
+      throw setupError('SETUP_ADAPTER_NOT_JSON', `cannot merge non-JSON host adapter safely: ${destination}`);
     }
   }
   fs.mkdirSync(path.dirname(destination), { recursive: true });
@@ -302,7 +303,7 @@ function installVsCodeExtension(packRoot, home, transaction) {
     `agentic-swe.agentic-swe-lifecycle-${pkg.version}`,
   );
   if (fs.existsSync(path.join(destination, '.git'))) {
-    throw new Error(`${destination} is a git checkout. Refusing to replace it.`);
+    throw setupError('SETUP_DESTINATION_IS_GIT_CHECKOUT', `${destination} is a git checkout. Refusing to replace it.`);
   }
   const existed = fs.existsSync(destination);
   copyEntry(source, destination, transaction);
@@ -344,13 +345,13 @@ function installRuntimeDependencies(destination, dryRun) {
     cwd: destination,
     stdio: 'inherit',
   });
-  if (result.status !== 0) throw new Error(`failed to install runtime dependencies in ${destination}`);
+  if (result.status !== 0) throw setupError('SETUP_DEPENDENCY_INSTALL_FAILED', `failed to install runtime dependencies in ${destination}`);
 }
 
 function gitRoot(directory) {
   const result = spawnSync('git', ['-C', directory, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   if (result.error && result.error.code === 'ENOENT') {
-    throw new Error('git is required so setup can verify the target is one repository');
+    throw setupError('SETUP_GIT_MISSING', 'git is required so setup can verify the target is one repository');
   }
   if (result.status !== 0) return null;
   return result.stdout.trim();
@@ -374,13 +375,15 @@ function assertTargetRepository(target, options) {
   const root = gitRoot(target);
   if (!root) {
     if (options.allowNonGit) return;
-    throw new Error(
+    throw setupError(
+      'SETUP_NOT_GIT_REPO',
       `${target} is not a git repository. Setup configures one repository at a time. ` +
       'Change to the repository you want, or pass --allow-non-git for this directory.',
     );
   }
   if (!sameDirectory(root, target)) {
-    throw new Error(
+    throw setupError(
+      'SETUP_NOT_REPO_ROOT',
       `${target} is inside ${root}, not at its root. Run setup from ${root}, or pass --target ${root}.`,
     );
   }
@@ -394,7 +397,8 @@ function assertCursorDestination(home, hosts) {
   if (!hosts.includes('cursor')) return;
   const destination = cursorPluginDestination(home);
   if (fs.existsSync(path.join(destination, '.git'))) {
-    throw new Error(
+    throw setupError(
+      'SETUP_DESTINATION_IS_GIT_CHECKOUT',
       `${destination} is a git checkout. Refusing to replace it. ` +
       'Move it aside yourself if you want setup to install a copy there.',
     );
@@ -433,7 +437,7 @@ function configureOpenCode(target, dryRun) {
     try {
       config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
     } catch {
-      throw new Error(`cannot update non-JSON config safely: ${configFile}`);
+      throw setupError('SETUP_OPENCODE_CONFIG_NOT_JSON', `cannot update non-JSON config safely: ${configFile}`);
     }
   }
   if (!Array.isArray(config.plugins)) config.plugins = [];
@@ -451,10 +455,10 @@ function runClaudeInstall(dryRun) {
     ['plugin', 'install', 'agentic-swe@agentic-swe-catalog'],
   ];
   if (dryRun) return;
-  if (!commandExists('claude')) throw new Error('Claude Code CLI is not installed or not on PATH');
+  if (!commandExists('claude')) throw setupError('SETUP_CLAUDE_CLI_MISSING', 'Claude Code CLI is not installed or not on PATH');
   for (const args of commands) {
     const result = spawnSync('claude', args, { stdio: 'inherit' });
-    if (result.status !== 0) throw new Error(`claude ${args.join(' ')} failed`);
+    if (result.status !== 0) throw setupError('SETUP_CLAUDE_COMMAND_FAILED', `claude ${args.join(' ')} failed`);
   }
 }
 
@@ -463,12 +467,12 @@ function setup(options, context = {}) {
   const home = context.home || os.homedir();
   const target = path.resolve(options.target);
   if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
-    throw new Error(`target is not a directory: ${target}`);
+    throw setupError('SETUP_TARGET_NOT_DIR', `target is not a directory: ${target}`);
   }
   assertTargetRepository(target, options);
   const hosts = options.hosts.length ? options.hosts : detectHosts(home);
   if (!hosts.length) {
-    throw new Error(`no supported host detected; pass --host ${SUPPORTED_HOSTS[0]} (or another host)`);
+    throw setupError('SETUP_NO_HOST_DETECTED', `no supported host detected; pass --host ${SUPPORTED_HOSTS[0]} (or another host)`);
   }
   if (!options.dryRun) assertCursorDestination(home, hosts);
 
@@ -713,6 +717,10 @@ async function confirmChanges(preview, ask) {
   return /^y(es)?$/i.test(String(answer).trim());
 }
 
+function reportCode(code) {
+  console.error(`code: ${code} (see ${troubleshootingRef(code)})`);
+}
+
 async function main() {
   try {
     const options = parseArgs(process.argv.slice(2));
@@ -724,13 +732,14 @@ async function main() {
       const preview = setup({ ...options, dryRun: true });
       const accepted = await confirmChanges(preview, async (lines) => {
         if (!process.stdin.isTTY) {
-          throw new Error('refusing to write without a terminal. Re-run with --yes to confirm, or --dry-run to preview.');
+          throw setupError('SETUP_NO_TTY', 'refusing to write without a terminal. Re-run with --yes to confirm, or --dry-run to preview.');
         }
         for (const line of lines) console.log(line);
         return prompt('Write these changes? [y/N] ');
       });
       if (!accepted) {
         console.error('Cancelled. Nothing was written.');
+        reportCode('SETUP_CANCELLED');
         process.exitCode = 1;
         return;
       }
@@ -742,6 +751,7 @@ async function main() {
     if (result.hosts.includes('cursor') && !options.dryRun) console.log('- Reload Cursor to activate the plugin.');
   } catch (error) {
     console.error(`error: ${error.message || error}`);
+    reportCode(setupErrorCode(error));
     process.exitCode = 1;
   }
 }

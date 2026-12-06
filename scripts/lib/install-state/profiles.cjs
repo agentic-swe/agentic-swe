@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PORTABLE_ENTRIES } = require('./hosts.cjs');
+const { setupError } = require('./setup-errors.cjs');
 
 function portableEntries() {
   return PORTABLE_ENTRIES;
@@ -53,7 +54,7 @@ function allCapabilityPaths(capabilities) {
 
 function resolveProfile({ profile, withCapabilities = [], packRoot }) {
   if (!KNOWN_PROFILES.has(profile)) {
-    throw new Error('unknown profile');
+    throw setupError('SETUP_UNKNOWN_PROFILE', 'unknown profile');
   }
 
   const needsCapabilityConfig = profile === 'full' || withCapabilities.length > 0;
@@ -61,7 +62,7 @@ function resolveProfile({ profile, withCapabilities = [], packRoot }) {
   if (capabilities) {
     for (const capability of withCapabilities) {
       if (!Object.prototype.hasOwnProperty.call(capabilities, capability)) {
-        throw new Error('unknown capability');
+        throw setupError('SETUP_UNKNOWN_CAPABILITY', 'unknown capability');
       }
     }
   }
