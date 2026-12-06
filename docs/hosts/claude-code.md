@@ -94,7 +94,8 @@ prints a `code:` line. Then open the repository in Claude Code and run `/work <t
 ## Uninstall
 
 A Claude Code-only setup writes no install manifest in the repository, so `agentic-swe uninstall` does not apply. It
-fails with `corrupt manifest` when `.agentic-swe/install-state.json` is absent. Remove the pieces yourself:
+fails with [`SETUP_MANIFEST_NOT_FOUND`](../troubleshooting.md#setup_manifest_not_found) and changes nothing when
+`.agentic-swe/install-state.json` is absent. Remove the pieces yourself:
 
 1. Remove the `agentic-swe` plugin with Claude Code's plugin manager (`/plugin`).
 2. If setup printed `created: <repo>/CLAUDE.md`, delete `CLAUDE.md`. If it printed `appended:`, delete the policy block
