@@ -1,0 +1,15 @@
+{
+  "name": "sample-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample command-line tool for trying Agentic SWE on a small CLI; not published to npm.",
+  "bin": {
+    "wordcount": "bin/wordcount.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

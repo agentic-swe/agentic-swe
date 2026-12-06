@@ -1,6 +1,6 @@
 # Demo script (about 2–3 minutes)
 
-Use with **[Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)**. Adjust wording for your audience (team chat, conference, social). This is also the clip script for the launch demo in `docs/launch-week-1.md`.
+Use with the **[golden path](../../docs/golden-path.md)**. Adjust wording for your audience (team chat, conference, social). This is also the clip script for the launch demo in `docs/launch-week-1.md`.
 
 ## 0:00–0:20 — Problem
 
@@ -52,4 +52,4 @@ Show the rendered markdown: decisions, cost per transition, the human gate you r
 
 > “Everything is markdown in the pack; the runtime is your IDE + repo. Start at the golden path doc.”
 
-Link: `https://agentic-swe.github.io/agentic-swe/docs/golden-path`
+Link: [`docs/golden-path.md`](../../docs/golden-path.md)
