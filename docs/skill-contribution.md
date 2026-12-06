@@ -2,6 +2,8 @@
 
 External fork-PR submission, DCO 1.1 sign-off, automated validation, human-gated merge, and governed publication (PD-36). AI-assisted review stays optional and off by default (PD-9: no paid LLM).
 
+New to writing skills? The [skill authoring tutorial](skill-authoring-tutorial.md) builds one from scratch: scaffold, lint, contribution check, and a publish into a local registry.
+
 ## Status (PD-36)
 
 | Capability | Status |
