@@ -82,3 +82,4 @@ Proposed additions (not created yet; the maintainer adds them if triage volume n
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability privately
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): expected behavior in project spaces (Contributor Covenant 2.1)
 - [`DCO.md`](DCO.md): the sign-off text
+- [`docs/ops/release-notes-template.md`](docs/ops/release-notes-template.md): how release notes are written from the release evidence bundle

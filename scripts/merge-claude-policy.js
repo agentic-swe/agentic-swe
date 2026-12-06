@@ -8,6 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { setupError } = require('./lib/install-state/setup-errors.cjs');
 
 /** Search for this substring (matches commands/install.md). */
 const BEGIN_NEEDLE = '<!-- BEGIN autonomous-swe-pipeline policy';
@@ -51,10 +52,10 @@ function mergeClaudePolicy(opts) {
   const targetFile = path.join(targetDir, 'CLAUDE.md');
 
   if (!fs.existsSync(sourceClaude)) {
-    throw new Error(`pack CLAUDE.md not found: ${sourceClaude}`);
+    throw setupError('SETUP_PACK_INCOMPLETE', `pack CLAUDE.md not found: ${sourceClaude}`);
   }
   if (!fs.statSync(targetDir).isDirectory()) {
-    throw new Error(`target is not a directory: ${targetDir}`);
+    throw setupError('SETUP_TARGET_NOT_DIR', `target is not a directory: ${targetDir}`);
   }
 
   const policyBody = fs.readFileSync(sourceClaude, 'utf8').replace(/\r\n/g, '\n');
