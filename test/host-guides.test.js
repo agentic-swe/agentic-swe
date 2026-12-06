@@ -278,7 +278,12 @@ test('uninstall guidance matches lifecycle behaviour', () => {
       assert.ok(section.includes('agentic-swe uninstall --dry-run\nagentic-swe uninstall\n'), `${host}: uninstall commands`);
       assert.match(section, /`\.agentic-swe\/` directory,? (?:which )?still holds files the manifest does not track/, `${host}: leftover note`);
     } else {
-      assert.match(section, /`agentic-swe uninstall` does not apply\. It\s+fails with `corrupt manifest`/, `${host}: plugin-only note`);
+      assert.match(
+        section,
+        /`agentic-swe uninstall` does not apply\. It\s+fails with\s+\[`SETUP_MANIFEST_NOT_FOUND`\]\(\.\.\/troubleshooting\.md#setup_manifest_not_found\)/,
+        `${host}: plugin-only note`,
+      );
+      assert.doesNotMatch(section, /corrupt manifest/, `${host}: stale corrupt-manifest wording`);
     }
   }
   assert.match(read(guideRel('vscode')), /listed under `manual` in the output/);
@@ -291,7 +296,8 @@ test('uninstall guidance matches lifecycle behaviour', () => {
       encoding: 'utf8', env: minimalChildEnv(CHILD_ENV),
     });
     assert.notEqual(res.status, 0);
-    assert.match(res.stderr, /corrupt manifest/);
+    assert.match(res.stderr, /^code: SETUP_MANIFEST_NOT_FOUND \(see docs\/troubleshooting\.md#setup_manifest_not_found\)$/m);
+    assert.doesNotMatch(res.stderr, /corrupt manifest/);
 
     for (const host of ['codex', 'vscode']) {
       const target = gitRepo(path.join(base, host, 'repo'));

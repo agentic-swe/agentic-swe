@@ -28,6 +28,7 @@ const SETUP_PATH_FILES = [
   'scripts/merge-claude-policy.js',
   `${INSTALL_STATE_DIR}/profiles.cjs`,
   `${INSTALL_STATE_DIR}/manifest.cjs`,
+  `${INSTALL_STATE_DIR}/lifecycle.cjs`,
 ];
 const CODE_SOURCES = [
   ...SETUP_PATH_FILES,

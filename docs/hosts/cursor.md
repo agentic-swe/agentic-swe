@@ -88,8 +88,9 @@ prints a `code:` line. Then open the repository in Cursor and run `/work <task>`
 ## Uninstall
 
 A Cursor-only setup writes its install manifest inside the plugin directory, not in the repository, so
-`agentic-swe uninstall` does not apply. It fails with `corrupt manifest` when `.agentic-swe/install-state.json` is
-absent. Remove the pieces yourself:
+`agentic-swe uninstall` does not apply. It fails with
+[`SETUP_MANIFEST_NOT_FOUND`](../troubleshooting.md#setup_manifest_not_found) and changes nothing when
+`.agentic-swe/install-state.json` is absent. Remove the pieces yourself:
 
 1. Delete `~/.cursor/plugins/local/agentic-swe` and reload Cursor.
 2. If setup printed `created: <repo>/CLAUDE.md`, delete `CLAUDE.md`. If it printed `appended:`, delete the policy block

@@ -95,7 +95,7 @@ function inspect(options = {}, context = {}) {
       add('DOCTOR_INSTALL_MANIFEST', 'Install manifest', false, manifestPath, 'advisory');
     }
   } catch (error) {
-    if (error.message === 'corrupt manifest') {
+    if (error.code === 'SETUP_CORRUPT_MANIFEST') {
       manifest = { present: true, corrupt: true };
       add('DOCTOR_INSTALL_MANIFEST_CORRUPT', 'Install manifest', false, 'corrupt manifest', 'required');
     } else {

@@ -1,6 +1,6 @@
 # Troubleshooting `setup` and `doctor`
 
-`agentic-swe setup` and `agentic-swe doctor` print a stable code when something is wrong:
+`agentic-swe setup` and `agentic-swe doctor` print a stable code when something is wrong. `uninstall`, `update`, and `repair` print the same `SETUP_` codes for install-manifest problems:
 
 ```text
 error: /home/me/app/src is inside /home/me/app, not at its root. Run setup from /home/me/app, or pass --target /home/me/app.
@@ -138,9 +138,15 @@ If your problem is not listed here, ask in [GitHub Discussions](https://github.c
 
 ### SETUP_CORRUPT_MANIFEST
 
-**Cause:** `.agentic-swe/install-state.json` from an earlier setup exists but cannot be read (invalid JSON, wrong `schema_version`, or no `files` list).
+**Cause:** `.agentic-swe/install-state.json` from an earlier setup exists but cannot be read (invalid JSON, wrong `schema_version`, or no `files` list). `setup`, `uninstall`, `update`, and `repair` all stop on it.
 
 **Resolution:** if you edited the file, restore it from version control. Otherwise move `.agentic-swe/install-state.json` aside and run setup again; setup will write a fresh manifest. `agentic-swe doctor` reports the same problem as [DOCTOR_INSTALL_MANIFEST_CORRUPT](#doctor_install_manifest_corrupt).
+
+### SETUP_MANIFEST_NOT_FOUND
+
+**Cause:** `agentic-swe uninstall` or `agentic-swe update` found no `.agentic-swe/install-state.json` in the target, so it has no record of which files setup owns and changed nothing. Either setup has not installed a portable host in this repository, `--target` points at the wrong directory, or only Claude Code or Cursor was configured (those install outside the repository and write no manifest here). Release 3.4.0 and earlier reported this case as `corrupt manifest`.
+
+**Resolution:** check that `--target` (or the current directory) is the repository root you ran setup in. For a Claude Code or Cursor install, follow the uninstall steps in the [Claude Code](hosts/claude-code.md#uninstall) or [Cursor](hosts/cursor.md#uninstall) guide. To get a manifest for a portable host, run `agentic-swe setup --host <host>` in the repository. `agentic-swe doctor` reports the missing manifest as [DOCTOR_INSTALL_MANIFEST](#doctor_install_manifest).
 
 ### SETUP_PACK_INCOMPLETE
 
