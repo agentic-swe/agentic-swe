@@ -16,7 +16,13 @@ const CONFIG = '.github/dependabot.yml';
 const FIXTURE_DIRECTORIES = ['/bench/corpus/*/repo', '/bench/tasks/*/repo', '/test/fixtures/**'];
 const PACKAGE_DIRECTORIES = ['/', '/agents/plugin-runtime/brainstorm-server'];
 /** Tracked manifests outside every entry. Each has no dependencies, so there is nothing to update. */
-const UNCOVERED_MANIFEST_DIRS = ['/examples/golden-path-demo', '/integrations/vscode'];
+const UNCOVERED_MANIFEST_DIRS = [
+  '/examples/golden-path-demo',
+  '/examples/sample-cli',
+  '/examples/sample-http-api',
+  '/examples/sample-node-lib',
+  '/integrations/vscode',
+];
 const INTERVALS = new Set(['daily', 'weekly', 'monthly', 'quarterly', 'semiannually', 'yearly']);
 const MANIFEST_RE = /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json)$/;
 
