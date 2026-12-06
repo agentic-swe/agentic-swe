@@ -61,7 +61,7 @@ function approveExpense(expense, approver) {
 **What to check:**
 - Files exist and are readable before opening
 - Services are reachable before calling (health check, ping)
-- Runtime versions match requirements (Node >= 18, Python >= 3.10)
+- Runtime versions match requirements (for example, the project's `engines.node` such as Node >= 22.13, Python >= 3.10)
 - Environment variables are set and non-empty
 - Disk space, memory, and permissions are sufficient
 

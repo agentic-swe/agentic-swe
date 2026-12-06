@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - OpenCode with plugin support enabled
-- Node.js >= 18 (for the ESM plugin)
+- Node.js >= 22.13 (the pack's `engines.node`; also needed for the ESM plugin)
 - A checkout of **agentic-swe** (this repository)
 
 ## Setup
