@@ -74,6 +74,7 @@ These are tested for self-hosted installs and private runners, with private skil
 |---|---|---|
 | **Available** | Developer Certificate of Origin sign-off checked in CI. | [script](../scripts/dco-check.cjs), [tests](../test/dco-check.test.js) |
 | **Available** | Release preparation dry run (`npm run release:prepare`) that collects notes, test counts, the verify result, and checksums without tagging or publishing. | [#227](https://github.com/agentic-swe/agentic-swe/pull/227), [checklist](RELEASE-CHECKLIST.md), [tests](../test/release-prepare.test.js) |
+| **Available** | Installers default to the latest published release tag and the checksum of the archive they download; installing from `main` needs an explicit `AGENTIC_SWE_REF=main` and prints a warning. | [#238](https://github.com/agentic-swe/agentic-swe/pull/238), [tests](../test/tool-install.test.js), [tests](../test/installer-pin.test.js) |
 | **Available** | Claims register and claims lint for public text. | [#233](https://github.com/agentic-swe/agentic-swe/pull/233), [register](claims-register.md), [tests](../test/claims-lint.test.js) |
 | **Available** | Governance, support, Code of Conduct, and issue triage labels. | [#229](https://github.com/agentic-swe/agentic-swe/pull/229), [#231](https://github.com/agentic-swe/agentic-swe/pull/231), [governance](../GOVERNANCE.md), [support](../SUPPORT.md) |
 | **Available** | Incident response runbook and a tabletop exercise record. | [#232](https://github.com/agentic-swe/agentic-swe/pull/232), [runbook](ops/incident-response.md) |
@@ -82,7 +83,6 @@ These are tested for self-hosted installs and private runners, with private skil
 
 | Status | Item | Evidence |
 |---|---|---|
-| **Planned** | Installers default to the latest release tag and its checksum; installing from `main` needs an explicit opt-in. | — |
 | **Planned** | Release candidate first, then a final release, with a published `SHA256SUMS` file. | — |
 | **Planned** | npm publishing only through GitHub Actions trusted publishing with provenance. | — |
 | **Planned** | Rollback runbook, rehearsed against a release candidate and the previous release. | — |
