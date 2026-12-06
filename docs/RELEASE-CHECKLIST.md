@@ -52,6 +52,7 @@ The 4.0.0 release goes out in this order. Later releases use the same order; a p
 5. **npm `next`.** The trusted-publishing workflow publishes `4.0.0-rc.1` with provenance under the npm dist-tag `next`. The founder approves the run. *Planned — the workflow is not in the repo yet; until it lands, nothing is published to npm.*
 6. **Rehearsal against rc.1.** Rollback rehearsal (install rc.1, install the previous tag by ref and checksum, `doctor` green both ways) and the install harness run against the published rc.1. Fixes go into `rc.2` and repeat steps 1–6.
 7. **Final `4.0.0`.** Repeat steps 1–4 with `4.0.0` (no `--prerelease`); the npm workflow publishes under `latest`.
+8. **Installer pin PR.** After the founder publishes a final release, a PR on `main` moves both installer defaults to it with `npm run installer:pin` (see [Installer pin](#installer-pin)). Release candidates do not move the default.
 
 ## Evidence bundle
 
@@ -88,13 +89,48 @@ shasum -a 256 -c SHA256SUMS    # macOS
 sha256sum -c SHA256SUMS        # Linux
 ```
 
-GitHub's automatic "Source code" archives are separate files and are not covered by `SHA256SUMS`. *Planned:* installers default to the latest release tag with a per-release `DEFAULT_SHA256`, and installing `main` needs an explicit `AGENTIC_SWE_REF=main` and keeps the unverified-download warning. Until that change lands, the installer default is still `main` (see [PUBLISHING.md](PUBLISHING.md#verified-installs)).
+GitHub's automatic "Source code" archives are separate files and are not covered by `SHA256SUMS`.
+
+## Installer pin
+
+`install.sh` and `install.ps1` install the latest published **final** release by default. `DEFAULT_REF` / `$DefaultRef` is its tag; `DEFAULT_SHA256` is the SHA-256 of the `.tar.gz` that `install.sh` downloads, and `$DefaultSha256` the SHA-256 of the `.zip` that `install.ps1` downloads. Any other ref needs `AGENTIC_SWE_REF`. `AGENTIC_SWE_REF=main` installs unreleased code: it has no published checksum, so the installer warns that the download is not verified unless `AGENTIC_SWE_SHA256` is also set. A checksum mismatch stops the install before anything is extracted.
+
+Which archive the installer downloads depends on the ref:
+
+| Ref | Archive downloaded | Where its checksum comes from |
+|---|---|---|
+| Release tag `v4.0.0` or later, including `-rc.N` | The archive attached to the GitHub release: `releases/download/<tag>/agentic-swe-<tag>.tar.gz` (`.zip` for `install.ps1`), built by `npm run release:prepare` | `SHA256SUMS` attached to the same release |
+| Release tag before `v4.0.0` (current default `v3.4.0`) | GitHub's generated source archive: `archive/<tag>.tar.gz` (`.zip` for `install.ps1`) | Recorded once in the installers and in `test/tool-install.test.js`; not in any `SHA256SUMS` |
+| `main` or another branch | GitHub's generated source archive of the branch | None; the installer warns |
+
+The current pin is `v3.4.0`, the only published GitHub release:
+
+| Installer | Archive | SHA-256 |
+|---|---|---|
+| `install.sh` | `https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.tar.gz` | `670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991bbf` |
+| `install.ps1` | `https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.zip` | `60224da704363fedefe3a49250adb9ba72dce8637d599ecbd8170ce26327189a` |
+
+Method (2026-12-06, read-only): each URL downloaded once with `curl -fsSL -o <file> <url>` and hashed with `shasum -a 256 <file>`. The `.tar.gz` value equals the one recorded earlier in [PUBLISHING.md](PUBLISHING.md#verified-installs). The current `install.sh` installed that archive locally and ran `agentic-swe path` and `agentic-swe --version` (`3.4.0`). GitHub does not promise that generated archives keep the same bytes. If they change, the default install stops with a SHA-256 mismatch rather than installing unverified code. That is why releases from `v4.0.0` on are installed from the attached archive whose checksum is in `SHA256SUMS`.
+
+The pin can only land after the release. The archive contains `install.sh`, so the release commit cannot hold its own archive's checksum. Users fetch `install.sh` from `main`, so a PR on `main` after Publish moves the default. For a final release `vX.Y.Z` (`X` ≥ 4):
+
+```bash
+TAG=vX.Y.Z
+gh release download "$TAG" --repo agentic-swe/agentic-swe --dir "/tmp/pin-$TAG" \
+  --pattern "agentic-swe-$TAG.*" --pattern SHA256SUMS            # read-only
+(cd "/tmp/pin-$TAG" && shasum -a 256 -c SHA256SUMS)               # published assets match SHA256SUMS
+npm run installer:pin -- --tag "$TAG" --sha256sums "/tmp/pin-$TAG/SHA256SUMS"
+```
+
+`npm run installer:pin` ([`scripts/installer-pin.cjs`](../scripts/installer-pin.cjs)) sets `DEFAULT_REF`/`DEFAULT_SHA256` in `install.sh` and `$DefaultRef`/`$DefaultSha256` in `install.ps1` in one step from the `agentic-swe-<tag>.tar.gz` and `.zip` lines of `SHA256SUMS`. It refuses a release candidate, a tag before `v4.0.0`, a `SHA256SUMS` without both archives or with a malformed line, and an installer that does not have exactly one line for each default; in those cases it writes neither file. `test/tool-install.test.js` checks that both installers name the same final tag, that the tag has a CHANGELOG release section and is not newer than `package.json`, and (for tags before `v4.0.0`) that the checksums equal the recorded ones.
+
+To install a release candidate, pass its tag and the checksum from its `SHA256SUMS`, for example `AGENTIC_SWE_REF=v4.0.0-rc.1 AGENTIC_SWE_SHA256=<agentic-swe-v4.0.0-rc.1.tar.gz line> bash install.sh`.
 
 ## Rollback
 
 *Planned:* a rollback runbook and a rehearsal record against rc.1 (step 6 above). Until then, the options are:
 
-- **Install:** users pin the previous release by ref and checksum, for example `AGENTIC_SWE_REF=v3.4.0 AGENTIC_SWE_SHA256=<sha256> bash install.sh` (see [PUBLISHING.md](PUBLISHING.md#verified-installs)).
+- **Install:** users pin the previous release by ref and checksum, for example `AGENTIC_SWE_REF=v3.4.0 AGENTIC_SWE_SHA256=670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991bbf bash install.sh` (see [Installer pin](#installer-pin)).
 - **Claude Code marketplace:** users pin `agentic-swe@<previous version>`.
 - **GitHub release and npm dist-tags:** founder only. The founder edits or deletes a published release and moves an npm dist-tag back to the previous version. Agents prepare the exact commands and do not run them.
 
@@ -119,3 +155,8 @@ Founder:
 - [ ] Draft reviewed; **Publish** clicked (this creates the tag)
 - [ ] npm trusted-publishing run approved (`next` for rc, `latest` for final) — once the workflow exists
 - [ ] For an rc: rollback rehearsal and install harness run against it before the final tag
+
+After a final release is published:
+
+- [ ] Published `agentic-swe-<tag>.tar.gz` / `.zip` pass `shasum -a 256 -c SHA256SUMS`
+- [ ] Installer pin PR: `npm run installer:pin -- --tag <tag> --sha256sums <SHA256SUMS>`, `test/tool-install.test.js` green, merged through the normal PR loop

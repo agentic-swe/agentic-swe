@@ -33,14 +33,17 @@ curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/instal
 irm https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.ps1 | iex
 ```
 
-The installers download the requested Git ref, install production dependencies under the user's home directory, and create a durable `agentic-swe` command. They do not need npm credentials. Today the default ref is `main`, so merged changes reach installer users directly; before merging, run `npm run verify`, `npm test`, and the installer tests. *Planned:* the default moves to the latest release tag with its checksum, and `main` needs an explicit `AGENTIC_SWE_REF=main` (see [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#sha256sums-and-checksums)).
+The installer scripts are served from `main`, but by default they install the **latest published release** (today `v3.4.0`) and check its SHA-256 before extracting. They install production dependencies under the user's home directory and create a durable `agentic-swe` command, without npm credentials. Merged changes on `main` reach installer users only after a release and the installer pin PR that follows it ([`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#installer-pin)).
 
 ### Verified installs
 
 Both installers check a SHA-256 of the downloaded archive before extracting it, and stop on a mismatch:
 
+- With no environment variables, the installer downloads the default release tag and checks the built-in `DEFAULT_SHA256` (`install.sh`, `.tar.gz`) or `$DefaultSha256` (`install.ps1`, `.zip`).
 - `AGENTIC_SWE_SHA256` checks any download (the `.tar.gz` for `install.sh`, the `.zip` for `install.ps1`).
-- Without it, the installer checks the built-in `DEFAULT_SHA256` / `$DefaultSha256` when installing its default ref, and otherwise warns that the download is not verified.
+- Any other ref without `AGENTIC_SWE_SHA256` installs with a warning that the download is not verified.
+
+Install a specific release by ref and checksum:
 
 ```bash
 AGENTIC_SWE_REF=v3.4.0 \
@@ -48,15 +51,13 @@ AGENTIC_SWE_SHA256=670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.sh)"
 ```
 
-The default ref is still `main`, which has no fixed checksum. To make a release the default (after the founder has published it), set both values in the same change and let `test/tool-install.test.js` check them:
+Install unreleased `main` (not verified; the installer says so):
 
 ```bash
-TAG=vX.Y.Z
-curl -fsSL "https://github.com/agentic-swe/agentic-swe/archive/$TAG.tar.gz" | shasum -a 256   # install.sh DEFAULT_SHA256
-curl -fsSL "https://github.com/agentic-swe/agentic-swe/archive/$TAG.zip" | shasum -a 256      # install.ps1 $DefaultSha256
+AGENTIC_SWE_REF=main bash -c "$(curl -fsSL https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.sh)"
 ```
 
-Set `DEFAULT_REF="$TAG"` in `install.sh` and `$DefaultRef = "$TAG"` in `install.ps1`.
+From `v4.0.0` on, a release tag installs the archive attached to the GitHub release (`agentic-swe-<tag>.tar.gz` / `.zip`), whose checksum is in that release's `SHA256SUMS`. Earlier tags install GitHub's generated source archive. After a final release is published, `npm run installer:pin -- --tag <tag> --sha256sums <SHA256SUMS>` moves both defaults in one change. The archive table, the recorded `v3.4.0` checksums, and the method are in [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#installer-pin).
 
 ### Workflow actions
 
