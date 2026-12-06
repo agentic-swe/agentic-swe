@@ -2,12 +2,18 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-const COMMUNITY_DOCS = ['GOVERNANCE.md', 'SUPPORT.md', 'CONTRIBUTING.md', 'SECURITY.md'];
+const COMMUNITY_DOCS = ['GOVERNANCE.md', 'SUPPORT.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
+
+// SHA-256 of https://www.contributor-covenant.org/version/2/1/code_of_conduct/code_of_conduct.md
+// (leading blank line removed), with the contact still "[INSERT CONTACT METHOD]".
+const CONTRIBUTOR_COVENANT_2_1_SHA256 = '8aa745a47b709aa2398f18369ea80095574c899494fe2113383ee749fc5d18a0';
+const COC_CONTACT_RE = /(responsible for enforcement at )(.+?)(\. All complaints will be reviewed)/;
 
 function read(rel) {
   return fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
@@ -131,6 +137,20 @@ test('SUPPORT lists Issues, Discussions, and private security reporting with no 
   assert.match(support, /no paid support/);
   assert.match(support, /about a week/);
   assert.doesNotMatch(support, /\b24\/7\b|within \d+\s*(hours?|business days?)/i, 'SUPPORT must not promise response times');
+});
+
+test('CODE_OF_CONDUCT is Contributor Covenant 2.1 verbatim apart from the enforcement contact', () => {
+  const coc = read('CODE_OF_CONDUCT.md');
+  const contact = coc.match(COC_CONTACT_RE);
+  assert.ok(contact, 'enforcement contact sentence not found');
+  assert.notEqual(contact[2].trim(), '', 'enforcement contact is blank');
+  assert.notEqual(contact[2], '[INSERT CONTACT METHOD]', 'template placeholder left in place');
+  assert.doesNotMatch(contact[2], /TODO/i, 'enforcement contact still a TODO');
+  assert.match(contact[2], /security\/advisories\/new/, 'enforcement contact must offer the private advisory channel');
+  assert.doesNotMatch(contact[2], /[\w.+-]+@[\w-]+\.[\w.]+/, 'no email address is designated for enforcement');
+  const normalized = coc.replace(COC_CONTACT_RE, '$1[INSERT CONTACT METHOD]$3');
+  const digest = crypto.createHash('sha256').update(normalized).digest('hex');
+  assert.equal(digest, CONTRIBUTOR_COVENANT_2_1_SHA256, 'CODE_OF_CONDUCT.md differs from the official 2.1 text');
 });
 
 test('community files use the Agentic SWE brand without capability overclaims', () => {
