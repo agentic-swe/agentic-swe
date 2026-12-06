@@ -27,9 +27,9 @@ labels: enhancement
 
 ## DCO (PD-36)
 
-External contributions use the [Developer Certificate of Origin](../../DCO.md) (no CLA). Opening this issue does not publish; open a fork PR with signed-off commits. After human review and merge, a maintainer publishes with an explicit approval reference.
+External contributions use the [Developer Certificate of Origin](https://github.com/agentic-swe/agentic-swe/blob/main/DCO.md) (no CLA). Opening this issue does not publish; open a fork PR with signed-off commits. After human review and merge, a maintainer publishes with an explicit approval reference.
 
 ## Links
 
-- Guide: [`docs/skill-contribution.md`](../../docs/skill-contribution.md)
-- Contributing: [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
+- Guide: [`docs/skill-contribution.md`](https://github.com/agentic-swe/agentic-swe/blob/main/docs/skill-contribution.md)
+- Contributing: [`CONTRIBUTING.md`](https://github.com/agentic-swe/agentic-swe/blob/main/CONTRIBUTING.md)

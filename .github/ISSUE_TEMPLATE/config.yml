@@ -1,8 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Usage questions
-    url: https://github.com/agentic-swe/agentic-swe#readme
-    about: Check the README for usage instructions before opening an issue
+  - name: Ask a usage question
+    url: https://github.com/agentic-swe/agentic-swe/discussions/categories/q-a
+    about: Questions about installing or using Agentic SWE go to Discussions Q&A.
+  - name: Share an idea
+    url: https://github.com/agentic-swe/agentic-swe/discussions/categories/ideas
+    about: Open-ended ideas and early proposals go to Discussions Ideas.
+  - name: Report a security vulnerability
+    url: https://github.com/agentic-swe/agentic-swe/security/advisories/new
+    about: Report vulnerabilities or suspected release tampering privately. Do not open a public issue.
   - name: Skill contribution guide
     url: https://github.com/agentic-swe/agentic-swe/blob/main/docs/skill-contribution.md
-    about: Templates + CI validation + DCO for skill packages (governed publish after merge)
+    about: Package layout, CI validation, and DCO sign-off for skill packages.

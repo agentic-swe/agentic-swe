@@ -61,9 +61,9 @@ These labels exist in the repository today:
 
 | Label | Meaning |
 |---|---|
-| `bug` | Something does not work as documented. |
-| `enhancement` | New capability or improvement. Also applied by the feature and skill-submission templates. |
-| `documentation` | Docs are wrong, missing, or unclear. |
+| `bug` | Something does not work as documented. Applied by the bug report form. |
+| `enhancement` | New capability or improvement. Applied by the feature request form and the skill-submission template. |
+| `documentation` | Docs are wrong, missing, or unclear. Applied by the documentation form. |
 | `question` | A usage question. Prefer GitHub Discussions. |
 | `dependencies` | Dependency update. |
 | `javascript` | Change to JavaScript dependencies or code (applied with `dependencies` by Dependabot). |
