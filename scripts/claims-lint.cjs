@@ -9,7 +9,10 @@
  *   2. every register claim still quotes its surface and its evidence resolves;
  *   3. every claim candidate on a surface (bold-lead README bullets, CHANGELOG
  *      entries in scanned sections, manifest descriptions) is mapped to a claim;
- *   4. every exemption is narrow, has a reason, and still matches something.
+ *   4. every exemption is narrow, has a reason, and still matches something;
+ *   5. a line citing the offline scorecard says "no agent task-success
+ *      measurement" and makes no performance or capability claim (AE-045g;
+ *      not exemptable).
  *
  * Launch copy (AE-046d, PD-71) is scanned too: every `*.md` directly under
  * docs/launch/ and docs/launch/drafts/ gets rule 1 without claim mapping, and
@@ -224,6 +227,38 @@ function lintLine(ctx) {
     for (const hit of def.check(ctx)) findings.push({ rule, ...hit });
   }
   return findings;
+}
+
+const SCORECARD_RULE = 'scorecard-citation';
+const SCORECARD_MENTION = /\bbench\/scorecards\b|\bbench:scorecard\b|(?<!token[ -])\b(?:offline[ -])?score-?cards?\b/i;
+const SCORECARD_LIMIT = /\bno agent task-success measurement\b/gi;
+const SCORECARD_CAPABILITY = /\b(?:capabilit(?:y|ies)|prove[sn]?|proof|demonstrat(?:e|es|ed|ion)|outperform\w*|state[- ]of[- ]the[- ]art|sota|leaderboard|beats?|production[- ]ready|benchmark results?)\b/i;
+const SCORECARD_FIGURE = /\d[\d.,]*\s*%|[$€£]\s*\d|\b\d[\d.,]*\s*(?:ms|s|sec(?:ond)?s?|min(?:ute)?s?|tokens?)\b/i;
+
+/**
+ * AE-045g: the offline scorecard is fixture validation, not a capability
+ * result. Any surface line that cites it must carry the limit phrase and no
+ * performance, capability, or figure wording.
+ */
+function scorecardCitation(line) {
+  const mention = SCORECARD_MENTION.exec(line);
+  if (!mention) return [];
+  const hits = [];
+  const rest = line.replace(SCORECARD_LIMIT, (m) => ' '.repeat(m.length));
+  if (rest === line) {
+    hits.push({ index: mention.index, phrase: mention[0], detail: 'a line citing the offline scorecard must say "no agent task-success measurement"' });
+  }
+  for (const re of [PERF_WORDS, SCORECARD_CAPABILITY]) {
+    for (const m of findAll(re, rest)) {
+      if (!NEGATED_BEFORE.test(before(rest, m.index))) {
+        hits.push({ index: m.index, phrase: m.text, detail: 'the offline scorecard cannot be cited as capability or performance' });
+      }
+    }
+  }
+  for (const m of findAll(SCORECARD_FIGURE, rest)) {
+    hits.push({ index: m.index, phrase: m.text, detail: 'no figures next to an offline scorecard citation' });
+  }
+  return hits;
 }
 
 function compareVersions(a, b) {
@@ -455,6 +490,10 @@ function run({ root = ROOT, register } = {}) {
         violations.push({ file: surface.path, line: u.lineNo, rule: f.rule, phrase: f.phrase,
           detail: f.detail, text: u.line.trim().slice(0, 200) });
       }
+      for (const f of scorecardCitation(u.line)) {
+        violations.push({ file: surface.path, line: u.lineNo, rule: SCORECARD_RULE, phrase: f.phrase,
+          detail: f.detail, text: u.line.trim().slice(0, 200) });
+      }
       if (u.candidate) {
         const nl = normalize(u.line);
         const mapped = claims.some((c) => c.quote && nl.includes(normalize(c.quote)));
@@ -493,5 +532,6 @@ function main(argv = process.argv.slice(2)) {
 if (require.main === module) main();
 
 module.exports = {
-  RULES, VISION_LINE, lintLine, unitsFor, validateRegister, run, compareVersions, launchSurfaces, REGISTER_REL, LAUNCH_DIRS,
+  RULES, VISION_LINE, SCORECARD_RULE, lintLine, scorecardCitation, unitsFor, validateRegister, run, compareVersions,
+  launchSurfaces, REGISTER_REL, LAUNCH_DIRS,
 };
