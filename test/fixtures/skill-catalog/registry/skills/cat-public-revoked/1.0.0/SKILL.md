@@ -1,0 +1,1 @@
+cat-public-revoked@1.0.0
