@@ -36,6 +36,8 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.ps1 | iex
 ```
 
+The script comes from `main`, but it installs the latest published release and checks the download against the SHA-256 written into the script. To install unreleased code from `main` instead, set `AGENTIC_SWE_REF=main`; that download has no published checksum and the installer warns that it is not verified. Pinning a release and changing the install location are covered in the [host install guides](docs/hosts/README.md#install-the-cli).
+
 From the root of the git repository you want to configure, run setup for your host, then check the result:
 
 ```bash
@@ -50,7 +52,7 @@ agentic-swe doctor
 | **Codex** | `codex` | yes — `PreToolUse`; approve the repository hooks when Codex asks |
 | **OpenCode** | `opencode` | yes — `tool.execute.before` |
 
-Omit `--host` to configure the installed hosts that setup detects. More hosts and their limits: [Install & first run](#install--first-run).
+Omit `--host` to configure the installed hosts that setup detects. More hosts and their limits: [Install & first run](#install--first-run). Step-by-step guide for each host, with a compatibility matrix: [`docs/hosts/`](docs/hosts/README.md).
 
 Then start a work item from your host's agent chat:
 
@@ -195,7 +197,7 @@ Run setup from the root of the git repository you want to configure. It refuses 
 
 Codex requires approval of repository/plugin hooks. Windsurf hooks are disabled in Restricted Mode. Copilot hooks cover CLI and coding-agent environments; generic IDE chat transcript capture is not guaranteed. The VS Code extension performs automatic memory maintenance but cannot read another extension's private transcript. Cline, Roo, Continue, Junie/JetBrains, Zed, and similar hosts can use `AGENTS.md` plus the MCP fallback in [`integrations/fallback/README.md`](integrations/fallback/README.md).
 
-→ [Full installation guide](https://agentic-swe.github.io/agentic-swe/docs/installation) · [Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
+→ [Host install guides and compatibility matrix](docs/hosts/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
 
 ---
 

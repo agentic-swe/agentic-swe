@@ -6,6 +6,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { parseYamlSubset } = require('./helpers/yaml-subset.cjs');
+
 const REPO_ROOT = path.resolve(__dirname, '..');
 
 const COMMUNITY_DOCS = ['GOVERNANCE.md', 'SUPPORT.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
@@ -62,6 +64,11 @@ function issueTemplateLabels() {
   const dir = path.join(REPO_ROOT, '.github', 'ISSUE_TEMPLATE');
   const labels = new Set();
   for (const name of fs.readdirSync(dir)) {
+    if (name.endsWith('.yml') && name !== 'config.yml') {
+      const form = parseYamlSubset(fs.readFileSync(path.join(dir, name), 'utf8'), name);
+      for (const l of form.labels || []) labels.add(l);
+      continue;
+    }
     if (!name.endsWith('.md')) continue;
     const front = fs.readFileSync(path.join(dir, name), 'utf8').match(/^---\n([\s\S]*?)\n---/);
     if (!front) continue;
