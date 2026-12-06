@@ -1,0 +1,14 @@
+{
+  "name": "sample-http-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample JSON HTTP API for trying Agentic SWE on a small service; not published to npm.",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
