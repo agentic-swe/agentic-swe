@@ -49,7 +49,7 @@ The 4.0.0 release goes out in this order. Later releases use the same order; a p
    ```
 
 4. **Founder publishes rc.1.** The founder checks the draft (target commit, notes, assets, checksums) and clicks Publish. GitHub creates the `v4.0.0-rc.1` tag at the target commit.
-5. **npm `next`.** The trusted-publishing workflow publishes `4.0.0-rc.1` with provenance under the npm dist-tag `next`. The founder approves the run. *Planned — the workflow is not in the repo yet; until it lands, nothing is published to npm.*
+5. **npm `next`.** Publishing the release starts [`.github/workflows/npm-publish.yml`](../.github/workflows/npm-publish.yml), which waits for the founder's approval in the `npm-publish` environment and then publishes `4.0.0-rc.1` with provenance under the npm dist-tag `next` (see [npm trusted publishing](#npm-trusted-publishing)).
 6. **Rehearsal against rc.1.** Rollback rehearsal (install rc.1, install the previous tag by ref and checksum, `doctor` green both ways) and the install harness run against the published rc.1. Fixes go into `rc.2` and repeat steps 1–6.
 7. **Final `4.0.0`.** Repeat steps 1–4 with `4.0.0` (no `--prerelease`); the npm workflow publishes under `latest`.
 8. **Installer pin PR.** After the founder publishes a final release, a PR on `main` moves both installer defaults to it with `npm run installer:pin` (see [Installer pin](#installer-pin)). Release candidates do not move the default.
@@ -126,6 +126,29 @@ npm run installer:pin -- --tag "$TAG" --sha256sums "/tmp/pin-$TAG/SHA256SUMS"
 
 To install a release candidate, pass its tag and the checksum from its `SHA256SUMS`, for example `AGENTIC_SWE_REF=v4.0.0-rc.1 AGENTIC_SWE_SHA256=<agentic-swe-v4.0.0-rc.1.tar.gz line> bash install.sh`.
 
+## npm trusted publishing
+
+[`.github/workflows/npm-publish.yml`](../.github/workflows/npm-publish.yml) is the only way a version reaches npm. It uses no npm token or other secret. npm trusts this workflow through OIDC and records a provenance attestation for every version.
+
+**When it runs:** when a GitHub release is published (the founder clicks Publish), or by manual dispatch with the tag of a release that is already published (for example, to retry a failed run). The one job runs in the `npm-publish` environment, so nothing happens until the founder approves the run there. The job runs only in `agentic-swe/agentic-swe`.
+
+**What it does, in order:**
+
+1. Refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`.
+2. Checks out that tag. The job token is read-only (`contents: read`), and the only other permission is `id-token: write`, which OIDC needs.
+3. Sets up Node.js 22 with `actions/setup-node` and no dependency cache, then installs npm `11.21.3`. Trusted publishing needs npm 11.5.1 or later, and Node.js 22 ships npm 10. npm 12 changes how dependency install scripts run, so the pin stays on 11.x until a reviewed PR moves it.
+4. Runs [`scripts/npm-publish-check.cjs`](../scripts/npm-publish-check.cjs) on `gh release view <tag>`. It requires a published (not draft) release for that tag, a tag equal to `v` + the `package.json` version, and a pre-release flag that matches the tag. It chooses the dist-tag: `next` for `-rc.N`, `latest` otherwise.
+5. Runs `npm ci` (root and brainstorm server), `npm audit --omit=dev --audit-level=high`, and `npm run ci` (`verify`, `version:check`, `npm test`).
+6. Runs `npm publish --provenance --access public --tag <next|latest>`.
+
+**Founder setup before the first run** (agents do not do these):
+
+- On npmjs.com, add a trusted publisher to `@agentic-swe/agentic-swe`: provider GitHub Actions, organization `agentic-swe`, repository `agentic-swe`, workflow file `npm-publish.yml`, environment `npm-publish`. Allow direct `npm publish`; publishers created after 2026-09-03 allow only `npm stage publish` until you choose this.
+- In the repository settings, create the `npm-publish` environment with yourself as the required reviewer, and limit deployments to tags matching `v*`. Do this before merging the workflow: GitHub creates a missing environment automatically, without protection, the first time a job names it. With the tag limit, start a manual dispatch from the release tag ("Use workflow from: <tag>"); a dispatch from `main` is refused.
+- Approve the workflow PR's exact diff and merge it **before** the release commit for `v4.0.0-rc.1`. A `release` event runs the workflow file from the tagged commit, so a tag without the file publishes nothing. The workflow changes what can publish, so it is a §15 CI/Actions change, and agents do not merge it.
+
+**Each release:** approve the pending `npm publish` run in the `npm-publish` environment, then check `npm view @agentic-swe/agentic-swe dist-tags` and the provenance badge on npmjs.com.
+
 ## Rollback
 
 *Planned:* a rollback runbook and a rehearsal record against rc.1 (step 6 above). Until then, the options are:
@@ -153,7 +176,7 @@ Evidence and draft:
 Founder:
 
 - [ ] Draft reviewed; **Publish** clicked (this creates the tag)
-- [ ] npm trusted-publishing run approved (`next` for rc, `latest` for final) — once the workflow exists
+- [ ] `npm publish` run approved in the `npm-publish` environment (`next` for rc, `latest` for final); `npm view @agentic-swe/agentic-swe dist-tags` shows the new version
 - [ ] For an rc: rollback rehearsal and install harness run against it before the final tag
 
 After a final release is published:

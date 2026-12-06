@@ -1,0 +1,91 @@
+name: npm publish
+
+# Publishes @agentic-swe/agentic-swe to npm with trusted publishing (OIDC) and provenance
+# (PD-68, Q6=b). It runs only for a published GitHub release (the founder clicks Publish) or a
+# manual dispatch for an already-published release tag, and only in the founder-protected
+# `npm-publish` environment, so the founder approves every run. No npm token or other secret is
+# used: npm exchanges the job's OIDC token for a short-lived publish credential. Release
+# candidates (vX.Y.Z-rc.N) go to the dist-tag `next`, final releases to `latest`.
+# Setup (founder): docs/RELEASE-CHECKLIST.md#npm-trusted-publishing.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to publish again (vX.Y.Z or vX.Y.Z-rc.N)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'agentic-swe/agentic-swe'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag format
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]; then
+            echo "::error::release tag must be vX.Y.Z or vX.Y.Z-rc.N"
+            exit 1
+          fi
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      # Trusted publishing needs npm >= 11.5.1; Node 22 ships npm 10. Pinned to an exact 11.x
+      # (npm 12 changes install-script defaults); bump deliberately in a reviewed PR.
+      - name: Use npm 11.21.3
+        run: |
+          npm install -g npm@11.21.3 --registry=https://registry.npmjs.org/
+          npm --version
+
+      - name: Check release, tag, and package.json version
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/release.json"
+          node scripts/npm-publish-check.cjs --tag "$RELEASE_TAG" --release-json "$RUNNER_TEMP/release.json"
+
+      - name: Install dependencies (npm ci)
+        run: |
+          npm ci --registry=https://registry.npmjs.org/
+          npm ci --prefix agents/plugin-runtime/brainstorm-server --registry=https://registry.npmjs.org/
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Verify, version check, and tests (npm run ci)
+        run: npm run ci
+
+      - name: Publish with provenance
+        env:
+          DIST_TAG: ${{ steps.check.outputs.dist_tag }}
+        run: |
+          case "$DIST_TAG" in
+            next|latest) ;;
+            *) echo "::error::unexpected dist-tag '$DIST_TAG'"; exit 1 ;;
+          esac
+          npm publish --provenance --access public --tag "$DIST_TAG"
