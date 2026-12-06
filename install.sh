@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A release sets DEFAULT_REF to its tag and DEFAULT_SHA256 to that tag's .tar.gz checksum together.
-DEFAULT_REF="main"
-DEFAULT_SHA256=""
+# Latest published release tag and the SHA-256 of the .tar.gz this script downloads for it.
+# Set together by scripts/installer-pin.cjs after the founder publishes a release (docs/RELEASE-CHECKLIST.md).
+DEFAULT_REF="v3.4.0"
+DEFAULT_SHA256="670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991bbf"
 
 REPO="${AGENTIC_SWE_REPO:-agentic-swe/agentic-swe}"
 REF="${AGENTIC_SWE_REF:-$DEFAULT_REF}"
 INSTALL_DIR="${AGENTIC_SWE_HOME:-$HOME/.local/share/agentic-swe}"
 BIN_DIR="${AGENTIC_SWE_BIN_DIR:-$HOME/.local/bin}"
-ARCHIVE_URL="${AGENTIC_SWE_ARCHIVE_URL:-https://github.com/${REPO}/archive/${REF}.tar.gz}"
+
+# Release tags from v4.0.0 on ship agentic-swe-<tag>.tar.gz as a release asset listed in SHA256SUMS;
+# older tags and branches use GitHub's generated source archive.
+RELEASE_ASSET_TAG_RE='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$'
+if [[ "$REF" =~ $RELEASE_ASSET_TAG_RE ]] && (( ${#BASH_REMATCH[1]} > 1 || BASH_REMATCH[1] >= 4 )); then
+  DEFAULT_ARCHIVE_URL="https://github.com/${REPO}/releases/download/${REF}/agentic-swe-${REF}.tar.gz"
+else
+  DEFAULT_ARCHIVE_URL="https://github.com/${REPO}/archive/${REF}.tar.gz"
+fi
+ARCHIVE_URL="${AGENTIC_SWE_ARCHIVE_URL:-$DEFAULT_ARCHIVE_URL}"
 if [[ -n "${AGENTIC_SWE_SHA256:-}" ]]; then
   EXPECTED_SHA256="$AGENTIC_SWE_SHA256"
 elif [[ "$REF" == "$DEFAULT_REF" && "$REPO" == "agentic-swe/agentic-swe" && -z "${AGENTIC_SWE_ARCHIVE_URL:-}" ]]; then
@@ -63,6 +73,9 @@ if [[ -n "$EXPECTED_SHA256" ]]; then
   fi
   echo "Verified SHA-256 $ACTUAL_SHA256"
 else
+  if [[ "$REF" == "main" ]]; then
+    echo "warning: AGENTIC_SWE_REF=main installs unreleased code that has no published checksum" >&2
+  fi
   echo "warning: download not verified; set AGENTIC_SWE_SHA256 to the archive's SHA-256 to check it" >&2
 fi
 
