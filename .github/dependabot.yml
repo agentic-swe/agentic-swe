@@ -1,0 +1,32 @@
+# Dependabot configuration, approved by the founder in PD-75.
+#
+# Version updates are off: open-pull-requests-limit 0 stops routine
+# version-update pull requests. Dependabot security updates are a repository
+# setting and keep running (their pull requests have a separate, fixed limit).
+# Dependabot commits fail dco-check, so a maintainer redoes each bump as a
+# signed commit (PD-72, docs/ops/dependency-and-patch-policy.md).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "npm"
+    directory: "/agents/plugin-runtime/brainstorm-server"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  # Frozen benchmark and test fixture repos: never installed, never updated.
+  - package-ecosystem: "npm"
+    directories:
+      - "/bench/corpus/*/repo"
+      - "/bench/tasks/*/repo"
+      - "/test/fixtures/**"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: "*"

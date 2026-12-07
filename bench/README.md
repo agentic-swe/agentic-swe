@@ -90,6 +90,17 @@ set `sole_e8_proof: false`. The field `default_score` is forbidden.
 
 Holdout packaging and the agent runner are separate work (AE-034b/c).
 
+## Offline scorecard (AE-045g)
+
+`npm run bench:scorecard -- --repo <clean checkout>` runs the offline fixture
+suites (task and manifest validation, corpus validation, the skill-routing
+fixture, and the fixture holdout) and writes
+`bench/scorecards/offline-<date>.md` with the date, commit, exact commands, and
+results. It refuses a dirty checkout. The scorecard has no agent task-success
+measurement (PD-64, PD-70) and no token, cost, or timing figures; it is not a
+capability result. `npm run claims:lint` rejects a public-surface line that
+cites it without saying so.
+
 ## References
 
 | Topic | Location |
