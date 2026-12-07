@@ -1,0 +1,51 @@
+{
+  "kind": "install-harness-recording",
+  "source": "Assembled on darwin-arm64 on 2026-12-06: install and setup steps from success-main-commit.json; doctor step captured from `doctor --json --target <missing directory>`.",
+  "expect": {
+    "attempts": [
+      "doctor:DOCTOR_TARGET_REPOSITORY"
+    ]
+  },
+  "recorded_at": "2026-12-06T14:49:59.434Z",
+  "note": "Recorded by scripts/install-success-harness.cjs --record (temporary paths replaced).",
+  "ref": "c8fb47b01e44436ebd9459685d963fd795ea68b3",
+  "sha256": "3bc0704565e885ebbd32b6e03bf13f820c13612f6a0477cb2bcbe8a0cbaa6b59",
+  "installer": "install.sh",
+  "host": "codex",
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "22.23.1"
+  },
+  "attempts": [
+    {
+      "steps": {
+        "install": {
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "Downloading Agentic SWE (c8fb47b01e44436ebd9459685d963fd795ea68b3)...\nVerified SHA-256 3bc0704565e885ebbd32b6e03bf13f820c13612f6a0477cb2bcbe8a0cbaa6b59\nInstalling runtime dependencies...\n\nadded 8 packages in 542ms\nInstalled: $ATTEMPT/home/.local/bin/agentic-swe\nAdd this directory to PATH:\n  export PATH=\"$ATTEMPT/home/.local/bin:$PATH\"\nNext: agentic-swe setup\n",
+          "stderr": "",
+          "files": {
+            "entry": true,
+            "launcher": true
+          }
+        },
+        "setup": {
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "\nadded 8 packages in 1s\nAgentic SWE configured for: codex\n- created: $ATTEMPT/project/CLAUDE.md\n- Installed portable pack: $ATTEMPT/project/.agentic-swe\n- Prepared agent policy: $ATTEMPT/project/AGENTS.md\n- Installed codex lifecycle hooks: $ATTEMPT/project/.codex/hooks.json\n",
+          "stderr": ""
+        },
+        "doctor": {
+          "status": 1,
+          "signal": null,
+          "error": null,
+          "stdout": "{\n  \"ok\": false,\n  \"target\": \"$ATTEMPT/gone\",\n  \"hosts\": [],\n  \"checks\": [\n    {\n      \"code\": \"DOCTOR_NODE_VERSION\",\n      \"name\": \"Node.js\",\n      \"ok\": true,\n      \"detail\": \"v22.23.1 (requires >=22.13)\",\n      \"level\": \"required\"\n    },\n    {\n      \"code\": \"DOCTOR_PACK_ROOT\",\n      \"name\": \"Pack root\",\n      \"ok\": true,\n      \"detail\": \"$ATTEMPT/home/.local/share/agentic-swe\",\n      \"level\": \"required\"\n    },\n    {\n      \"code\": \"DOCTOR_STATE_MACHINE\",\n      \"name\": \"State machine\",\n      \"ok\": true,\n      \"detail\": \"$ATTEMPT/home/.local/share/agentic-swe/state-machine.json\",\n      \"level\": \"required\"\n    },\n    {\n      \"code\": \"DOCTOR_TARGET_REPOSITORY\",\n      \"name\": \"Target repository\",\n      \"ok\": false,\n      \"detail\": \"$ATTEMPT/gone\",\n      \"level\": \"required\"\n    },\n    {\n      \"code\": \"DOCTOR_SUPPORTED_HOST\",\n      \"name\": \"Supported host\",\n      \"ok\": false,\n      \"detail\": \"none detected\",\n      \"level\": \"advisory\"\n    },\n    {\n      \"code\": \"DOCTOR_INSTALL_MANIFEST\",\n      \"name\": \"Install manifest\",\n      \"ok\": false,\n      \"detail\": \"$ATTEMPT/gone/.agentic-swe/install-state.json\",\n      \"level\": \"advisory\"\n    },\n    {\n      \"code\": \"DOCTOR_MUSCLE_MEMORY\",\n      \"name\": \"Muscle memory\",\n      \"ok\": true,\n      \"detail\": \"ready\",\n      \"level\": \"advisory\"\n    },\n    {\n      \"code\": \"DOCTOR_REDACTION_HITS\",\n      \"name\": \"Redaction hits (recent hooks)\",\n      \"ok\": true,\n      \"detail\": \"0 across 0 receipts\",\n      \"level\": \"advisory\"\n    }\n  ],\n  \"manifest\": {\n    \"present\": false\n  },\n  \"drift\": {\n    \"count\": 0\n  },\n  \"last_scan\": null,\n  \"jev\": {\n    \"state\": \"missing_key\"\n  },\n  \"hostParity\": [\n    {\n      \"host\": \"claude-code\",\n      \"status\": \"stable\",\n      \"reason\": \"Plugin hooks run automatic maintenance and transcript capture at session boundaries.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"hooks/hooks.json registers a blocking PreToolUse policy hook for every tool.\"\n    },\n    {\n      \"host\": \"cursor\",\n      \"status\": \"stable\",\n      \"reason\": \"Cursor hooks run the shared lifecycle at session start and stop.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"hooks/hooks-cursor.json registers a preToolUse policy hook for every tool.\"\n    },\n    {\n      \"host\": \"vscode\",\n      \"status\": \"partial\",\n      \"reason\": \"The extension performs automatic maintenance, but generic VS Code exposes no agent transcript lifecycle.\",\n      \"policy_hook\": false,\n      \"policy_hook_reason\": \"Verified 2026-11-05: official VS Code agent hooks are Preview only (format/behavior may change); do not claim a stable policy_hook. Copilot Session Target in VS Code is covered by the separate copilot host (.github/hooks). Citations: https://code.visualstudio.com/docs/agent-customization/hooks (Preview note) · https://code.visualstudio.com/docs/copilot/customization/hooks · https://docs.github.com/en/copilot/reference/hooks-reference (CLI/cloud; not a VS Code GA contract).\"\n    },\n    {\n      \"host\": \"codex\",\n      \"status\": \"stable\",\n      \"reason\": \"Trusted Codex plugin or repository hooks run the shared lifecycle at SessionStart and Stop.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"Codex plugin (.codex-plugin/hooks/hooks.json) and repository setup (integrations/codex/hooks.json → .codex/hooks.json) register PreToolUse; plugin hooks require trust.\"\n    },\n    {\n      \"host\": \"opencode\",\n      \"status\": \"stable\",\n      \"reason\": \"The OpenCode plugin runs shared lifecycle maintenance on normal chat turns.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \".opencode/plugins/agentic-swe.js registers tool.execute.before and throws when the policy hook exits non-zero.\"\n    },\n    {\n      \"host\": \"antigravity\",\n      \"status\": \"stable\",\n      \"reason\": \"Workspace hooks run maintenance on PreInvocation and capture on Stop.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"integrations/antigravity/hooks.json registers PreToolUse with decision JSON deny/allow.\"\n    },\n    {\n      \"host\": \"windsurf\",\n      \"status\": \"stable\",\n      \"reason\": \"Cascade hooks run maintenance and transcript capture when Restricted Mode is disabled.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"integrations/windsurf/hooks.json registers pre_run_command, pre_write_code, pre_read_code, and pre_mcp_tool_use (exit 2 blocks).\"\n    },\n    {\n      \"host\": \"kiro\",\n      \"status\": \"stable\",\n      \"reason\": \"Kiro v1 SessionStart and Stop hooks run the shared lifecycle.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"integrations/kiro/agentic-swe-memory.json registers a PreToolUse command hook (exit 2 blocks).\"\n    },\n    {\n      \"host\": \"copilot\",\n      \"status\": \"partial\",\n      \"reason\": \"Copilot CLI and coding-agent hooks are covered; IDE chat transcript lifecycle is not exposed consistently.\",\n      \"policy_hook\": true,\n      \"policy_hook_reason\": \"integrations/copilot/agentic-swe.json registers preToolUse with permissionDecision deny JSON and exit 2.\"\n    }\n  ],\n  \"muscle_memory\": {\n    \"ok\": true,\n    \"consumer_mode\": true,\n    \"memory_sqlite_path\": \"$ATTEMPT/gone/.agentic-swe/memory.sqlite\",\n    \"procedures\": {\n      \"evaluated\": 0,\n      \"unevaluated\": 0,\n      \"ritual_skills\": [],\n      \"verify_samples\": []\n    },\n    \"skill_eval\": {\n      \"promote_candidates\": [],\n      \"scaffold_candidates\": [],\n      \"evaluate_procedure_first\": []\n    },\n    \"checks\": [\n      {\n        \"id\": \"memory_store_writable\",\n        \"ok\": true\n      },\n      {\n        \"id\": \"memory_sqlite_configured\",\n        \"ok\": true\n      },\n      {\n        \"id\": \"cursor_stop_cost_sync\",\n        \"ok\": true\n      },\n      {\n        \"id\": \"claude_stop_cost_sync\",\n        \"ok\": true\n      },\n      {\n        \"id\": \"worklogs_root\",\n        \"ok\": true,\n        \"exists\": false,\n        \"hint\": \"Set AGENTIC_SWE_PROJECT_ROOT to this repo when using the plugin from another cwd\"\n      }\n    ],\n    \"fleet_evidence\": {\n      \"organic_live\": 0,\n      \"tier_totals_work_items\": 0,\n      \"organic_with_tier_totals\": 0,\n      \"organic_missing_tier_totals\": [],\n      \"portfolio_multiplier\": 0.008425613866153106,\n      \"portfolio_target_met\": true,\n      \"fleet_submission_ready\": false,\n      \"blockers\": [\n        \"Need ≥3 organic_live /work items (have 0)\"\n      ],\n      \"next_command\": \"npm run fleet-onboard -- --project-root <repo>\"\n    }\n  },\n  \"redaction\": {\n    \"total\": 0,\n    \"receipts_with_hits\": 0,\n    \"sample\": []\n  },\n  \"pack_verify\": null\n}\n",
+          "stderr": ""
+        }
+      }
+    }
+  ]
+}
