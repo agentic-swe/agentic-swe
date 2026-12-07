@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { mergeClaudePolicy } = require('./merge-claude-policy.js');
 const { scanSurfaces } = require('./lib/agent-surface/scan.cjs');
-const { readManifest, writeManifest, isRuntimePath } = require('./lib/install-state/manifest.cjs');
+const { readManifest, writeManifest, listOwnableFiles } = require('./lib/install-state/manifest.cjs');
 const { sha256File } = require('./lib/install-state/hash.cjs');
 const {
   beginTransaction,
@@ -311,21 +311,7 @@ function installVsCodeExtension(packRoot, home, transaction) {
 }
 
 function collectOwnedFiles(destination) {
-  const files = [];
-  function walk(directory, root) {
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const full = path.join(directory, entry.name);
-      const relative = path.relative(root, full).split(path.sep).join('/');
-      if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'install-receipts' || entry.name === 'skills') continue;
-        walk(full, root);
-      } else if (!isRuntimePath(relative)) {
-        files.push({ path: relative, sha256: sha256File(full) });
-      }
-    }
-  }
-  walk(destination, destination);
-  return files;
+  return listOwnableFiles(destination).map((relative) => ({ path: relative, sha256: sha256File(path.join(destination, relative)) }));
 }
 
 function installPortablePack(packRoot, target, dryRun, transaction, entries = PORTABLE_ENTRIES) {

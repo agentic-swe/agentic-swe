@@ -102,8 +102,10 @@ reverses the edits it recorded: the `CLAUDE.md` policy block, the `.gitignore` l
 `.agents/hooks.json` that already existed. Files you changed are listed under `drifted` and left in place. The manifest
 stays until nothing has drifted, so you can fix those files and run uninstall again.
 
-The `.agentic-swe/` directory still holds files the manifest does not track (for example generated skills). Delete it
-once uninstall reports nothing under `drifted`.
+The `.agentic-swe/` directory still holds files the manifest does not track: the `skills/` tree (pack and project
+skills), runtime state such as `memory.sqlite` and `jev.json`, and every file uninstall lists under `untracked`.
+Installs made with release 3.4.0 or earlier did not record `scripts/lib/skills/`, so those files are listed there too.
+Delete the directory once uninstall reports nothing under `drifted`.
 
 ## Troubleshooting
 

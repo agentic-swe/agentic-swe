@@ -277,6 +277,8 @@ test('uninstall guidance matches lifecycle behaviour', () => {
     if (portable.includes(host)) {
       assert.ok(section.includes('agentic-swe uninstall --dry-run\nagentic-swe uninstall\n'), `${host}: uninstall commands`);
       assert.match(section, /`\.agentic-swe\/` directory,? (?:which )?still holds files the manifest does not track/, `${host}: leftover note`);
+      assert.match(section, /lists under\s+`untracked`/, `${host}: untracked note`);
+      assert.match(section, /3\.4\.0 or earlier did not record `scripts\/lib\/skills\/`/, `${host}: legacy manifest note`);
     } else {
       assert.match(
         section,
@@ -309,7 +311,13 @@ test('uninstall guidance matches lifecycle behaviour', () => {
       assert.ok(result.changes.includes('reverse ../.gitignore'), `${host}: .gitignore edit reversed`);
       for (const rel of ['CLAUDE.md', 'AGENTS.md', '.codex/hooks.json']) assert.ok(!fs.existsSync(path.join(target, rel)), `${host}: ${rel} left`);
       assert.ok(fs.existsSync(path.join(target, '.agentic-swe')), `${host}: .agentic-swe/ removed (update the guides)`);
-      assert.ok(listFiles(path.join(target, '.agentic-swe')).length > 0, `${host}: .agentic-swe/ empty (update the guides)`);
+      const left = listFiles(path.join(target, '.agentic-swe'));
+      assert.ok(left.length > 0, `${host}: .agentic-swe/ empty (update the guides)`);
+      assert.deepEqual(result.untracked, [], `${host}: a fresh manifest leaves nothing untracked`);
+      // node_modules, .git, and install-receipts are skipped by the manifest walker, same as on a
+      // CI checkout where npm ci has already installed a nested package.
+      const skipped = (rel) => rel.split(path.sep).some((part) => part === 'node_modules' || part === '.git' || part === 'install-receipts');
+      assert.deepEqual(left.filter((rel) => !rel.startsWith(`skills${path.sep}`) && !skipped(rel)), [], `${host}: only the skills/ tree should remain`);
       if (host === 'vscode') {
         assert.equal(result.manual.length, 1);
         assert.match(result.manual[0], /^vscode:.*agentic-swe\.agentic-swe-lifecycle-/);

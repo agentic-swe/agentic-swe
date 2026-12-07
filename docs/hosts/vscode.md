@@ -106,8 +106,10 @@ has drifted, so you can fix those files and run uninstall again.
 Two things are left for you:
 
 - The extension directory, listed under `manual` in the output. Delete it and restart VS Code.
-- The `.agentic-swe/` directory, which still holds files the manifest does not track (for example generated skills).
-  Delete it once uninstall reports nothing under `drifted`.
+- The `.agentic-swe/` directory, which still holds files the manifest does not track: the `skills/` tree (pack and
+  project skills), runtime state such as `memory.sqlite` and `jev.json`, and every file uninstall lists under
+  `untracked`. Installs made with release 3.4.0 or earlier did not record `scripts/lib/skills/`, so those files are
+  listed there too. Delete the directory once uninstall reports nothing under `drifted`.
 
 ## Troubleshooting
 

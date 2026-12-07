@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256File } = require('./hash.cjs');
-const { classifyDestination, readManifest, writeManifest } = require('./manifest.cjs');
+const { classifyDestination, listOwnableFiles, readManifest, writeManifest } = require('./manifest.cjs');
 const { setupError } = require('./setup-errors.cjs');
 
 function requireManifest(destination, command) {
@@ -76,6 +76,10 @@ function updateInstalled({ destination, packRoot, packFiles, dryRun }) {
 
 function uninstall({ destination, dryRun }) {
   const manifest = requireManifest(destination, 'uninstall');
+  const owned = new Set(manifest.files.map((file) => file.path));
+  // Reported, never removed: they may be the user's files, or pack files a 3.4.0-or-earlier
+  // manifest did not record (scripts/lib/skills/).
+  const untracked = listOwnableFiles(destination).filter((relative) => !owned.has(relative));
   const changes = [];
   const drifted = [];
   for (const file of manifest.files) {
@@ -96,7 +100,7 @@ function uninstall({ destination, dryRun }) {
   }
   const manual = (manifest.external_registrations || []).map((item) => `${item.host}:${item.id}`);
   if (!dryRun && drifted.length === 0) fs.rmSync(path.join(destination, 'install-state.json'), { force: true });
-  return { current: [], drifted, preserved, adoptable: [], changes, manual };
+  return { current: [], drifted, preserved, adoptable: [], untracked, changes, manual };
 }
 
 function applyEdit(filePath, edit, dryRun) {

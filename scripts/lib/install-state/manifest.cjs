@@ -40,14 +40,21 @@ function writeManifest(destination, manifest) {
   fs.writeFileSync(manifestPath(destination), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-function walkFiles(directory, root = directory) {
+// Only the destination-root `skills/` is runtime state; nested `skills` directories such as
+// `scripts/lib/skills/` are pack code and must be owned like any other file.
+function skipsDirectory(name, relative) {
+  return name === 'node_modules' || name === '.git' || name === 'install-receipts' || relative === 'skills';
+}
+
+/** Destination-relative paths setup may own: everything except runtime state and skipped trees. */
+function listOwnableFiles(directory, root = directory) {
   const out = [];
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const full = path.join(directory, entry.name);
     const relative = path.relative(root, full).split(path.sep).join('/');
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'install-receipts' || entry.name === 'skills') continue;
-      out.push(...walkFiles(full, root));
+      if (skipsDirectory(entry.name, relative)) continue;
+      out.push(...listOwnableFiles(full, root));
     } else if (!isRuntimePath(relative)) out.push(relative);
   }
   return out;
@@ -60,7 +67,7 @@ function classifyDestination({ destination, manifest, packFiles }) {
   const adoptable = [];
   const unreadable = [];
   const owned = new Map((manifest.files || []).map((file) => [file.path, file.sha256]));
-  for (const relative of walkFiles(destination)) {
+  for (const relative of listOwnableFiles(destination)) {
     const full = path.join(destination, relative);
     let actual;
     try {
@@ -83,6 +90,7 @@ function classifyDestination({ destination, manifest, packFiles }) {
 module.exports = {
   classifyDestination,
   isRuntimePath,
+  listOwnableFiles,
   readManifest,
   writeManifest,
 };
