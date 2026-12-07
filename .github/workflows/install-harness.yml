@@ -1,0 +1,56 @@
+# AE-043f: install → setup → doctor on a clean machine. Not a required check.
+# Runs weekly and by hand. A failed run is the alert. See docs/evidence/install-success/README.md.
+name: install-success
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Release ref (default is the installer pin)
+        required: false
+        type: string
+      sha256:
+        description: Archive SHA-256, required when ref is set
+        required: false
+        type: string
+      attempts:
+        description: Attempts per machine
+        required: false
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+      - name: Self-test
+        run: node scripts/install-success-harness.cjs --self-test
+      - name: Install success
+        shell: bash
+        env: { HARNESS_REF: "${{ inputs.ref }}", HARNESS_SHA256: "${{ inputs.sha256 }}", HARNESS_ATTEMPTS: "${{ inputs.attempts }}" }
+        run: |
+          args=(--out-dir install-reports)
+          if [ -n "${HARNESS_REF:-}" ]; then args+=(--ref "$HARNESS_REF" --sha256 "$HARNESS_SHA256"); fi
+          if [ -n "${HARNESS_ATTEMPTS:-}" ]; then args+=(--attempts "$HARNESS_ATTEMPTS"); fi
+          node scripts/install-success-harness.cjs "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: install-reports-${{ matrix.os }}
+          path: install-reports/

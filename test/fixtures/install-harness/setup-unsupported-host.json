@@ -1,0 +1,44 @@
+{
+  "kind": "install-harness-recording",
+  "source": "Recorded live on darwin-arm64 on 2026-12-06 with --record. Same pin as success-main-commit.json with --host notahost.",
+  "expect": {
+    "attempts": [
+      "setup:SETUP_UNSUPPORTED_HOST"
+    ]
+  },
+  "recorded_at": "2026-12-06T14:50:05.473Z",
+  "note": "Recorded by scripts/install-success-harness.cjs --record (temporary paths replaced).",
+  "ref": "c8fb47b01e44436ebd9459685d963fd795ea68b3",
+  "sha256": "3bc0704565e885ebbd32b6e03bf13f820c13612f6a0477cb2bcbe8a0cbaa6b59",
+  "installer": "install.sh",
+  "host": "notahost",
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "22.23.1"
+  },
+  "attempts": [
+    {
+      "steps": {
+        "install": {
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "Downloading Agentic SWE (c8fb47b01e44436ebd9459685d963fd795ea68b3)...\nVerified SHA-256 3bc0704565e885ebbd32b6e03bf13f820c13612f6a0477cb2bcbe8a0cbaa6b59\nInstalling runtime dependencies...\n\nadded 8 packages in 535ms\nInstalled: $ATTEMPT/home/.local/bin/agentic-swe\nAdd this directory to PATH:\n  export PATH=\"$ATTEMPT/home/.local/bin:$PATH\"\nNext: agentic-swe setup\n",
+          "stderr": "",
+          "files": {
+            "entry": true,
+            "launcher": true
+          }
+        },
+        "setup": {
+          "status": 1,
+          "signal": null,
+          "error": null,
+          "stdout": "",
+          "stderr": "error: unsupported host: notahost\ncode: SETUP_UNSUPPORTED_HOST (see docs/troubleshooting.md#setup_unsupported_host)\n"
+        }
+      }
+    }
+  ]
+}
