@@ -10,6 +10,8 @@ Every public capability claim on the scanned surfaces maps to evidence: an S-id 
 
 `README.md`; the docs index (`docs/README.md` or `docs/index.md`, scanned once one exists; none exists yet); `CHANGELOG.md` `[Unreleased]` and every release section after 3.4.0; the `description` fields of `package.json`, `.claude-plugin/marketplace.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `gemini-extension.json`, and `integrations/antigravity/plugin.json`. The site repo is not scanned yet.
 
+Launch copy is found on disk rather than listed in the register: every `*.md` directly under `docs/launch/` and `docs/launch/drafts/` is checked for banned phrasing (rule 1 only; drafts carry no register claims). Each file in `docs/launch/drafts/` must also open with a `> **DRAFT` banner, because agents draft and the founder posts (PD-71).
+
 ## What the lint checks
 
 1. **Banned phrasing.** Each rule below.
