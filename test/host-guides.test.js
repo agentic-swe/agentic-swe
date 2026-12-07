@@ -314,7 +314,10 @@ test('uninstall guidance matches lifecycle behaviour', () => {
       const left = listFiles(path.join(target, '.agentic-swe'));
       assert.ok(left.length > 0, `${host}: .agentic-swe/ empty (update the guides)`);
       assert.deepEqual(result.untracked, [], `${host}: a fresh manifest leaves nothing untracked`);
-      assert.deepEqual(left.filter((rel) => !rel.startsWith(`skills${path.sep}`)), [], `${host}: only the skills/ tree should remain`);
+      // node_modules, .git, and install-receipts are skipped by the manifest walker, same as on a
+      // CI checkout where npm ci has already installed a nested package.
+      const skipped = (rel) => rel.split(path.sep).some((part) => part === 'node_modules' || part === '.git' || part === 'install-receipts');
+      assert.deepEqual(left.filter((rel) => !rel.startsWith(`skills${path.sep}`) && !skipped(rel)), [], `${host}: only the skills/ tree should remain`);
       if (host === 'vscode') {
         assert.equal(result.manual.length, 1);
         assert.match(result.manual[0], /^vscode:.*agentic-swe\.agentic-swe-lifecycle-/);
