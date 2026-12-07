@@ -1,0 +1,37 @@
+{
+  "kind": "install-harness-recording",
+  "source": "Recorded live on darwin-arm64 on 2026-12-06 with --record. --ref v3.4.0 with a wrong --sha256.",
+  "expect": {
+    "attempts": [
+      "checksum:INSTALL_CHECKSUM_MISMATCH"
+    ]
+  },
+  "recorded_at": "2026-12-06T14:49:56.609Z",
+  "note": "Recorded by scripts/install-success-harness.cjs --record (temporary paths replaced).",
+  "ref": "v3.4.0",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "installer": "install.sh",
+  "host": "codex",
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "22.23.1"
+  },
+  "attempts": [
+    {
+      "steps": {
+        "install": {
+          "status": 1,
+          "signal": null,
+          "error": null,
+          "stdout": "Downloading Agentic SWE (v3.4.0)...\n",
+          "stderr": "error: SHA-256 mismatch for https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.tar.gz\n  expected 0000000000000000000000000000000000000000000000000000000000000000\n  actual   670fe955f33cd25303738cb69a6d2e1f9ac14f09b4577ccda11c795508991bbf\n",
+          "files": {
+            "entry": false,
+            "launcher": false
+          }
+        }
+      }
+    }
+  ]
+}
