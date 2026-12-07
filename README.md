@@ -248,7 +248,7 @@ Across 10 categories — Language Specialists (29), Infrastructure (16), Special
 
 A single **Hypervisor session** owns transitions, gates, and synthesis. Three **core agents** — **developer**, **git-operations**, **pr-manager** — carry bounded work. A **design panel** (architect, security, adversarial) reviews the design on the rigorous track, as background agents where the host supports them. Specialists come from the <!-- catalog-counts:start kind=short-total -->138+ subagents<!-- catalog-counts:end --> catalog, auto-selected from repo signals.
 
-→ [Architecture overview](https://agentic-swe.github.io/agentic-swe/docs/architecture) (full diagram)
+→ [Architecture overview](https://agentic-swe.github.io/agentic-swe/guide/#architecture) (full diagram)
 
 ---
 
