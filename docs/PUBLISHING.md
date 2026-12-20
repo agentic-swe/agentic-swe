@@ -97,7 +97,7 @@ npm install -g @agentic-swe/agentic-swe --registry=https://registry.npmjs.org/
 
 ### How npm releases are published
 
-Nobody runs **`npm publish`** (or **`npm dist-tag`**, **`npm deprecate`**, **`npm unpublish`**) from a laptop or an agent session. npm releases are published only by a GitHub Actions **trusted-publishing** workflow (OIDC, with provenance, `actions/setup-node` only) that runs in a protected environment; the founder configures the npm trusted publisher and approves each run. Release candidates go to the dist-tag **`next`**, final releases to **`latest`** ([`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#release-sequence)). *Planned — that workflow is not in the repo yet, so nothing is published to npm until it lands.*
+Nobody runs **`npm publish`** (or **`npm dist-tag`**, **`npm deprecate`**, **`npm unpublish`**) from a laptop or an agent session. npm releases are published only by a GitHub Actions **trusted-publishing** workflow (OIDC, with provenance, `actions/setup-node` only) that runs in a protected environment; the founder configures the npm trusted publisher and approves each run. Release candidates go to the dist-tag **`next`**, final releases to **`latest`**. The workflow is [`.github/workflows/npm-publish.yml`](../.github/workflows/npm-publish.yml); what it checks, and the founder's one-time setup (trusted publisher on npmjs.com and the `npm-publish` environment), are in [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md#npm-trusted-publishing).
 
 **`prepublishOnly`** runs **`version:check`** + **`verify`** (it does not run the full **`npm test`** suite; the release evidence bundle records the `npm test` result for the release commit).
 
