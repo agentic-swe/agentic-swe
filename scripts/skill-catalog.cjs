@@ -41,39 +41,43 @@ function parseArgs(argv) {
   return args;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.error) {
     process.stderr.write(`skill-catalog: ${args.error}\n${USAGE}\n`);
-    process.exit(2);
+    return 2;
   }
   if (args.help) {
     process.stdout.write(`${USAGE}\n`);
-    return;
+    return 0;
   }
   const opts = { repoRoot: REPO_ROOT, registryRoot: args.registryRoot, outDir: args.outDir };
   if (args.check) {
-    const r = checkCatalogFiles(opts);
+    const r = await checkCatalogFiles(opts);
     if (!r.ok) {
       for (const f of r.drift) process.stderr.write(`DRIFT: ${path.relative(REPO_ROOT, f)}\n`);
       process.stderr.write('\nFix with: node scripts/skill-catalog.cjs\n');
-      process.exit(1);
+      return 1;
     }
     process.stdout.write('skill-catalog: OK (catalog up to date)\n');
-    return;
+    return 0;
   }
-  const r = writeCatalogFiles(opts);
+  const r = await writeCatalogFiles(opts);
   for (const f of r.changed) process.stdout.write(`UPDATED: ${path.relative(REPO_ROOT, f)}\n`);
   process.stdout.write(`skill-catalog: ${r.catalog.counts.skills} public skill(s); ${r.changed.length} file(s) changed\n`);
+  return 0;
 }
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (err) {
-    process.stderr.write(`skill-catalog: ${err.code ? `${err.code}: ` : ''}${err.message}\n`);
-    process.exit(1);
-  }
+  main().then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (err) => {
+      process.stderr.write(`skill-catalog: ${err.code ? `${err.code}: ` : ''}${err.message}\n`);
+      process.exitCode = 1;
+    }
+  );
 }
 
 module.exports = { parseArgs };

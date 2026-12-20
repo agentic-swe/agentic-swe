@@ -28,6 +28,14 @@ Skills: 10 (active 10, deprecated 0, revoked 0).
 
 Version history lists the canonical git tag `skill/<name>/v<version>` for each version. "Tag present" is read from the repository at generation time; "no" means the tag has not been created yet.
 
+## Provenance
+
+- Content digest: every listed version's SHA-256 is recomputed from its `SKILL.md` body when the catalog is generated and compared with the manifest (and registry) digest. A missing file or any mismatch stops generation; no catalog is written.
+- Git tag and commit: the commit is shown only when the tag `skill/<name>/v<version>` exists in the repository. "not created" means the tag does not exist yet.
+- Approval: third-party skills need an `approval_ref` (a merged pull request or a human-approved work item) logged for the exact digest. It is listed only after it is verified again when the catalog is generated. Otherwise the version is marked `unverified` and no reference is shown. The generator works offline, so pull-request references are reported as `unverified` (`APPROVAL_REF_UNVERIFIABLE`). First-party skills ship in the pack through the maintainer-merged pull request flow and are marked `not-required`.
+- Release archives: `SHA256SUMS` is produced by `npm run release:prepare` for the per-release source archives attached to the GitHub release; check a download with `shasum -a 256 -c SHA256SUMS`.
+- npm provenance: pending — waits for the founder-approved npm trusted-publishing workflow; no npm provenance attestation exists yet.
+
 ## api-designer
 
 Use this agent when designing new APIs, creating API specifications, or refactoring existing API architecture for scalability and developer experience. Invoke when you need REST/GraphQL endpoint design, OpenAPI documentation, authentication patterns, or API versioning strategies.
@@ -41,10 +49,13 @@ Use this agent when designing new APIs, creating API specifications, or refactor
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `8413e1e653ef72126c158f5b546494256ba2613223579aad11e27032c3bd3de2`
+- Digest re-verified from: `skills/api-designer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/api-designer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/api-designer/v1.0.0` | no | — | `8413e1e653ef` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/api-designer/v1.0.0` | no | — | `8413e1e653ef` | not-required |
 
 ## backend-developer
 
@@ -59,10 +70,13 @@ Use this agent when building server-side APIs, microservices, and backend system
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `1f32d066e9e810bb38abb3191ac5c9711189914dce252498e5f8f9d34c4ccff9`
+- Digest re-verified from: `skills/backend-developer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/backend-developer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/backend-developer/v1.0.0` | no | — | `1f32d066e9e8` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/backend-developer/v1.0.0` | no | — | `1f32d066e9e8` | not-required |
 
 ## build-engineer
 
@@ -77,10 +91,13 @@ Use this agent when you need to optimize build performance, reduce compilation t
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `eccd68f5b77c180bee28d71971285a54bee7f37747032153a59d237630aa07d4`
+- Digest re-verified from: `skills/build-engineer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/build-engineer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/build-engineer/v1.0.0` | no | — | `eccd68f5b77c` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/build-engineer/v1.0.0` | no | — | `eccd68f5b77c` | not-required |
 
 ## code-reviewer
 
@@ -95,10 +112,13 @@ Use this agent when you need to conduct comprehensive code reviews focusing on c
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `38044cfbb4d1fb2a0fac8639118211b6baf947cda7136a847dd799abfff4aed5`
+- Digest re-verified from: `skills/code-reviewer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/code-reviewer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/code-reviewer/v1.0.0` | no | — | `38044cfbb4d1` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/code-reviewer/v1.0.0` | no | — | `38044cfbb4d1` | not-required |
 
 ## devops-engineer
 
@@ -113,10 +133,13 @@ Use this agent when building or optimizing infrastructure automation, CI/CD pipe
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `4f71c5619ce8990487c88a1861138459aebca863285886fd555c1ee77b938499`
+- Digest re-verified from: `skills/devops-engineer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/devops-engineer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/devops-engineer/v1.0.0` | no | — | `4f71c5619ce8` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/devops-engineer/v1.0.0` | no | — | `4f71c5619ce8` | not-required |
 
 ## documentation-engineer
 
@@ -131,10 +154,13 @@ Use this agent when you need to create, architect, or overhaul comprehensive doc
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `11b4041a9f5772745a0dc40451774b3b115a1e3d18fe9fda059c0851bf454a85`
+- Digest re-verified from: `skills/documentation-engineer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/documentation-engineer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/documentation-engineer/v1.0.0` | no | — | `11b4041a9f57` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/documentation-engineer/v1.0.0` | no | — | `11b4041a9f57` | not-required |
 
 ## microservices-architect
 
@@ -149,10 +175,13 @@ Use when designing distributed system architecture, decomposing monolithic appli
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `35051740177e03923d4d75a4d395853ff3bea75a4e1c8edc0c73a9c1e0047f41`
+- Digest re-verified from: `skills/microservices-architect/SKILL.md` (version 1.0.0)
+- Git tag: `skill/microservices-architect/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/microservices-architect/v1.0.0` | no | — | `35051740177e` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/microservices-architect/v1.0.0` | no | — | `35051740177e` | not-required |
 
 ## repo-scan
 
@@ -166,10 +195,13 @@ Produce a structured snapshot of the target repository for rapid task analysis.
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `1950bee0d916b39f367642c512f2882bf79902da02a62d5b4f20ff5c47c7892a`
+- Digest re-verified from: `skills/repo-scan/SKILL.md` (version 1.0.0)
+- Git tag: `skill/repo-scan/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/repo-scan/v1.0.0` | no | — | `1950bee0d916` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/repo-scan/v1.0.0` | no | — | `1950bee0d916` | not-required |
 
 ## security-engineer
 
@@ -184,10 +216,13 @@ Use this agent when implementing comprehensive security solutions across infrast
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `2701ed39a6a7146a6197fface5cf89533fd94accc5bfc23018d08191fe789f0e`
+- Digest re-verified from: `skills/security-engineer/SKILL.md` (version 1.0.0)
+- Git tag: `skill/security-engineer/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/security-engineer/v1.0.0` | no | — | `2701ed39a6a7` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/security-engineer/v1.0.0` | no | — | `2701ed39a6a7` | not-required |
 
 ## test-automator
 
@@ -202,7 +237,10 @@ Use this agent when you need to build, implement, or enhance automated test fram
 - Validation: verified (ae-029a-first-party-contracts)
 - Validation rules: `schema`, `permissions-explicit`, `digest-pin`, `ae-029a-contract`, `no-paid-llm`
 - Content digest (SHA-256): `0d4fa351c00ace4c87a6c0935663cd90d6de4797fc9dc6cb3694492334e58b92`
+- Digest re-verified from: `skills/test-automator/SKILL.md` (version 1.0.0)
+- Git tag: `skill/test-automator/v1.0.0` — not created yet
+- Approval: not required (first-party or not an external contribution)
 
-| Version | State | Validation | Tag | Tag present | Commit | Digest |
-|---|---|---|---|---|---|---|
-| 1.0.0 | active | verified | `skill/test-automator/v1.0.0` | no | — | `0d4fa351c00a` |
+| Version | State | Validation | Tag | Tag present | Commit | Digest | Approval |
+|---|---|---|---|---|---|---|---|
+| 1.0.0 | active | verified | `skill/test-automator/v1.0.0` | no | — | `0d4fa351c00a` | not-required |

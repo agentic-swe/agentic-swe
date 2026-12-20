@@ -1,0 +1,42 @@
+{
+  "name": "cat-team-internal",
+  "version": "1.0.0",
+  "description": "Catalog fixture cat-team-internal 1.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "MIT",
+    "authors": [
+      "fixture-author"
+    ]
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "7f515f508a26299968a917054f61b09d06798f3870a3c58cc9552b2ca41e93d5"
+}

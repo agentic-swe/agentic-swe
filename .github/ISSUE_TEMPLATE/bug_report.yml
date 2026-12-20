@@ -1,0 +1,101 @@
+name: Bug report
+description: Something in Agentic SWE does not work as documented
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Help is best effort; see [SUPPORT.md](https://github.com/agentic-swe/agentic-swe/blob/main/SUPPORT.md).
+
+        - **Security vulnerability, or signs that a release or installer was tampered with?** Do not file it here. Report it privately with a [security advisory](https://github.com/agentic-swe/agentic-swe/security/advisories/new), as described in [SECURITY.md](https://github.com/agentic-swe/agentic-swe/blob/main/SECURITY.md).
+        - **Usage question?** Ask in [Discussions Q&A](https://github.com/agentic-swe/agentic-swe/discussions/categories/q-a).
+        - **Documentation problem?** Use the [documentation form](https://github.com/agentic-swe/agentic-swe/issues/new?template=docs_report.yml).
+
+        Remove secrets, tokens, and private paths from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Agentic SWE version
+      description: Output of `agentic-swe --version`, or the git commit you installed from.
+      placeholder: "3.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      description: Where you run Agentic SWE.
+      options:
+        - Claude Code
+        - Cursor
+        - Codex
+        - OpenCode
+        - Command line only
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: host-version
+    attributes:
+      label: Host version
+      description: The version of the host app or extension, if you know it.
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Node.js version
+      description: Node 22.13 or newer is required. Run `node -v`.
+      placeholder: macOS 15.1, Node 22.13.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `agentic-swe doctor`
+      description: Run it in the affected repository and paste the output.
+      render: text
+  - type: textarea
+    id: state
+    attributes:
+      label: Work item state
+      description: If this relates to a `/work` run, paste the relevant part of `.worklogs/<id>/state.json`.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output
+      description: Logs, stack traces, or command output.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and discussions for this problem.
+          required: true
+        - label: I removed secrets, tokens, and private paths from what I pasted.
+          required: true

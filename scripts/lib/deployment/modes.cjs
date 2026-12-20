@@ -3,10 +3,12 @@
 /**
  * AE-041a / ADR-017 A6 / PD-59 / PD-62 C3 — deployment mode helpers.
  *
- * Real enforcement in this pack covers self-hosted tenant path isolation,
+ * Library helpers, tested in this repo: self-hosted tenant path isolation,
  * a private-runner-shaped env/network allow-list, and hybrid fail-closed
- * against a stub remote. There is NO managed control plane implementation;
- * managed isolation claims are documented limits only.
+ * against a stub remote. No CLI or engine code path loads this module, so
+ * none of it is applied at runtime (docs/ops/deployment-modes.md; guarded by
+ * test/deployment-modes-runtime-status.test.js). There is NO managed control
+ * plane implementation; managed isolation claims are documented limits only.
  */
 
 const path = require('node:path');

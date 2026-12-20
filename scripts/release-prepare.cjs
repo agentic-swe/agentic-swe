@@ -9,6 +9,8 @@
  * Writes RELEASE-NOTES.md, release-evidence.json, SHA256SUMS, the source
  * archives (.tar.gz, .zip of the commit) and redacted npm test / verify logs
  * to a fresh temp dir (or an empty, git-ignored / out-of-repo --out dir).
+ * Notes come from the CHANGELOG `## [<version>]` section once the version
+ * bump has moved the entries there, else from `[Unreleased]`.
  *
  * Tests and verify are RUN here (`npm test`, `npm run verify` at the commit),
  * not taken as recorded inputs, so the counts belong to the commit that is
@@ -162,6 +164,50 @@ function extractUnreleased(changelog) {
     throw new ReleaseError('CHANGELOG_UNRELEASED_EMPTY', 'CHANGELOG.md [Unreleased] has no entries');
   }
   return { body, bullets };
+}
+
+/**
+ * Release-notes source for `version`: its `## [<version>] ...` section after a
+ * version bump, otherwise the `[Unreleased]` entries (before the bump).
+ * `unreleased_entries` counts bullets still under `[Unreleased]`.
+ * @param {string} changelog
+ * @param {string} version
+ */
+function extractReleaseSection(changelog, version) {
+  const lines = String(changelog || '').split(/\r?\n/);
+  const escaped = String(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const heading = new RegExp(`^## \\[${escaped}\\](?:\\s.*)?$`);
+  const starts = lines.reduce((acc, l, i) => (heading.test(l) ? [...acc, i] : acc), []);
+  if (starts.length > 1) {
+    throw new ReleaseError('CHANGELOG_SECTION_DUPLICATE', `CHANGELOG.md has ${starts.length} "## [${version}]" sections`);
+  }
+  if (!starts.length) {
+    let u;
+    try {
+      u = extractUnreleased(changelog);
+    } catch (err) {
+      if (err instanceof ReleaseError) err.message += ` (and no "## [${version}]" section)`;
+      throw err;
+    }
+    return { section: 'Unreleased', body: u.body, bullets: u.bullets, unreleased_entries: u.bullets };
+  }
+  let end = lines.length;
+  for (let i = starts[0] + 1; i < lines.length; i += 1) {
+    if (/^## \[/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  const body = lines.slice(starts[0] + 1, end).join('\n').trim();
+  const bullets = body.split('\n').filter((l) => /^\s*- \S/.test(l)).length;
+  if (!bullets) throw new ReleaseError('CHANGELOG_SECTION_EMPTY', `CHANGELOG.md [${version}] has no entries`);
+  let pending = 0;
+  try {
+    pending = extractUnreleased(changelog).bullets;
+  } catch (err) {
+    if (err.code !== 'CHANGELOG_UNRELEASED_EMPTY' && err.code !== 'CHANGELOG_UNRELEASED_MISSING') throw err;
+  }
+  return { section: version, body, bullets, unreleased_entries: pending };
 }
 
 /**
@@ -342,7 +388,7 @@ function prepareRelease(opts) {
   } catch (err) {
     throw new ReleaseError('CHANGELOG_MISSING', `CHANGELOG.md missing at ${sha}: ${err.message}`);
   }
-  const unreleased = extractUnreleased(changelogRaw);
+  const notes = extractReleaseSection(changelogRaw, tagInfo.version);
 
   const outDir = resolveOutDir(repo, opts.out, tag, sha.slice(0, 12));
   const tagsBefore = tagRefs(repo);
@@ -350,6 +396,12 @@ function prepareRelease(opts) {
 
   if (tagInfo.version !== pkgVersion) {
     blockers.push({ code: 'TAG_VERSION_MISMATCH', message: `tag ${tag} != package.json version ${pkgVersion}` });
+  }
+  if (notes.section !== 'Unreleased' && notes.unreleased_entries > 0) {
+    blockers.push({
+      code: 'CHANGELOG_UNRELEASED_NOT_EMPTY',
+      message: `${notes.unreleased_entries} [Unreleased] entries are not in the [${notes.section}] section`,
+    });
   }
   if (tagsBefore.split('\n').some((l) => l.split(' ')[0] === `refs/tags/${tag}`)) {
     blockers.push({ code: 'TAG_EXISTS', message: `tag ${tag} already exists locally` });
@@ -408,7 +460,7 @@ function prepareRelease(opts) {
     prerelease: tagInfo.prerelease,
     npm_dist_tag: tagInfo.npm_dist_tag,
     commit: { sha, tree: treeSha },
-    changelog: { section: 'Unreleased', entries: unreleased.bullets },
+    changelog: { section: notes.section, entries: notes.bullets },
     tests,
     verify,
     archives,
@@ -422,7 +474,7 @@ function prepareRelease(opts) {
     },
     generated_at: new Date().toISOString(),
   };
-  fs.writeFileSync(path.join(outDir, 'RELEASE-NOTES.md'), buildReleaseNotes(evidence, unreleased.body));
+  fs.writeFileSync(path.join(outDir, 'RELEASE-NOTES.md'), buildReleaseNotes(evidence, notes.body));
   // The evidence file is a release asset; the local output path stays out of it.
   fs.writeFileSync(path.join(outDir, 'release-evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`);
   return { ...evidence, out_dir: outDir };
@@ -467,6 +519,7 @@ module.exports = {
   ALLOWED_NPM,
   ReleaseError,
   assertAllowedCommand,
+  extractReleaseSection,
   extractUnreleased,
   formatSha256Sums,
   gitSubcommand,

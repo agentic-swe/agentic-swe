@@ -6,6 +6,11 @@
  * `refs/tags/skill/*` via git (argv only, minimalChildEnv). Fails closed: a corrupt
  * index/revocation/log or a failing git call throws instead of producing a
  * partial catalog.
+ *
+ * AE-044c: recomputes each skill's SKILL.md digest for the builder to compare, and
+ * re-verifies third-party `approval_ref`s with the M3-F5 verifier. Verification is
+ * offline by default (empty token): pull-request refs come back
+ * APPROVAL_REF_UNVERIFIABLE and are listed as unverified, never as approved.
  */
 
 const fs = require('node:fs');
@@ -26,8 +31,11 @@ const {
   verifyFirstPartyLibrary,
 } = require('./first-party-library.cjs');
 const { loadManifestFile } = require('./skill-manifest.cjs');
+const { digestSkillBody } = require('./skill-integrity.cjs');
+const { verifyApprovalRef } = require('../approval/approval-ref-verify.cjs');
 const {
   buildPublicCatalog,
+  listApprovalRequests,
   serializeCatalogJson,
   renderCatalogMarkdown,
 } = require('./skill-catalog.cjs');
@@ -38,6 +46,63 @@ const CATALOG_MD = 'skills.md';
 const TAG_PREFIX = 'refs/tags/skill/';
 const TAG_RE = /^refs\/tags\/skill\/([a-z0-9-]{1,64})\/v(\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.-]+)?)$/;
 const SHA_RE = /^[a-f0-9]{40}([a-f0-9]{24})?$/;
+const NAME_RE = /^[a-z0-9-]{1,64}$/;
+const VERSION_RE = /^\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.-]+)?$/;
+
+function isInside(root, target) {
+  const rel = path.relative(root, target);
+  return rel === '' || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * Read one regular file under `root` (no symlinks, no escape via a symlinked parent).
+ * @returns {{ ok: true, text: string } | { ok: false, error: string }}
+ */
+function readContainedFile(root, rel) {
+  const base = path.resolve(root);
+  const abs = path.join(base, rel);
+  let st;
+  try {
+    st = fs.lstatSync(abs);
+  } catch (err) {
+    return { ok: false, error: err && err.code === 'ENOENT' ? `${rel} missing` : `${rel} unreadable` };
+  }
+  if (st.isSymbolicLink() || !st.isFile()) return { ok: false, error: `${rel} is not a regular file` };
+  try {
+    if (!isInside(fs.realpathSync(base), fs.realpathSync(abs))) return { ok: false, error: `${rel} escapes its root` };
+    return { ok: true, text: fs.readFileSync(abs, 'utf8') };
+  } catch (err) {
+    return { ok: false, error: `${rel} unreadable (${err.code || err.message})` };
+  }
+}
+
+/**
+ * Recompute the SKILL.md body digest (AE-024b canonical body) for one skill directory
+ * `rel` under `root`. With `withManifest`, also report the stored manifest.json digest.
+ * @returns {{ file: string, digest: string|null, manifest_digest?: string|null, error?: string }}
+ */
+function recomputeContent(root, rel, { withManifest = false } = {}) {
+  const file = path.posix.join(rel, 'SKILL.md');
+  const out = { file, digest: null };
+  const skill = readContainedFile(root, file);
+  if (skill.ok) out.digest = digestSkillBody(skill.text);
+  else out.error = skill.error;
+  if (withManifest) {
+    out.manifest_digest = null;
+    const m = readContainedFile(root, path.posix.join(rel, 'manifest.json'));
+    if (m.ok) {
+      try {
+        const parsed = JSON.parse(m.text);
+        out.manifest_digest = parsed && parsed.digest != null ? String(parsed.digest).trim().toLowerCase() : null;
+      } catch {
+        out.error = out.error || `${rel}/manifest.json parse failed`;
+      }
+    } else {
+      out.error = out.error || m.error;
+    }
+  }
+  return out;
+}
 
 /**
  * Parse `git for-each-ref` output: "<refname>\t<objectname>\t<peeled objectname>".
@@ -121,6 +186,9 @@ function loadFirstPartyCatalogInputs(pluginRoot) {
       manifest: loaded && loaded.ok ? loaded.manifest : null,
       skillMd: fs.existsSync(skillMdPath) ? fs.readFileSync(skillMdPath, 'utf8') : '',
       verification: { ok: result.ok === true && errors.length === 0, errors },
+      content: NAME_RE.test(name)
+        ? recomputeContent(root, path.posix.join('skills', name))
+        : { file: '', digest: null, error: 'invalid skill name' },
     });
   }
   return {
@@ -142,24 +210,73 @@ function loadRegistryCatalogInputs(registryRoot) {
     err.code = 'INDEX_MISSING';
     throw err;
   }
+  const index = readIndex(path.join(root, INDEX_NAME));
+  // Canonical install location (skill-registry installSkillUnlocked); the index `path`
+  // field is not trusted for reads.
+  const content = {};
+  for (const name of Object.keys(index.skills).sort()) {
+    const entry = index.skills[name];
+    if (!NAME_RE.test(name) || !entry || !Array.isArray(entry.versions)) continue;
+    for (const v of entry.versions) {
+      const version = String((v && v.manifest && v.manifest.version) || '');
+      if (!VERSION_RE.test(version)) continue;
+      content[`${name}@${version}`] = recomputeContent(root, path.posix.join('skills', name, version), { withManifest: true });
+    }
+  }
   return {
-    index: readIndex(path.join(root, INDEX_NAME)),
+    index,
     revocation: readRevocation(path.join(root, REVOCATION_NAME)),
     log: readRegistryLog(root),
+    content,
   };
 }
 
 /**
- * Build the catalog and render both outputs (no writes).
- * @param {{ repoRoot: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null }} opts
- * @returns {{ catalog: object, json: string, markdown: string }}
+ * Re-verify every approval ref listApprovalRequests returns (M3-F5). Offline unless the
+ * caller injects a token + transport; a thrown verifier error becomes a failed result.
+ * @param {object|null} registry
+ * @param {{ repoRoot: string, approvalVerify?: object }} opts
+ * @returns {Promise<Record<string, Array<{ ref: string, ok: boolean, kind: string|null, code: string|null }>>>}
  */
-function renderCatalogOutputs(opts) {
+async function resolveRegistryApprovals(registry, opts) {
+  const out = {};
+  const repoRoot = path.resolve(opts.repoRoot);
+  const injected = opts.approvalVerify || {};
+  // Never fall back to an environment token: that would make the build network-dependent.
+  const verifyOpts = { cwd: repoRoot, projectRoot: repoRoot, ...injected, token: injected.token != null ? injected.token : '' };
+  for (const req of listApprovalRequests(registry)) {
+    const results = [];
+    for (const ref of req.refs) {
+      let r;
+      try {
+        r = await verifyApprovalRef(ref, verifyOpts);
+      } catch (err) {
+        r = { ok: false, code: 'APPROVAL_REF_UNVERIFIABLE', errors: [String(err && err.message ? err.message : err)] };
+      }
+      results.push({
+        ref,
+        ok: Boolean(r && r.ok === true),
+        kind: r && r.ok === true ? r.kind : null,
+        code: r && r.ok === true ? null : String((r && r.code) || 'APPROVAL_REF_INVALID'),
+      });
+    }
+    out[`${req.name}@${req.version}`] = results;
+  }
+  return out;
+}
+
+/**
+ * Build the catalog and render both outputs (no writes).
+ * @param {{ repoRoot: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null, approvalVerify?: object }} opts
+ * @returns {Promise<{ catalog: object, json: string, markdown: string }>}
+ */
+async function renderCatalogOutputs(opts) {
   const repoRoot = path.resolve(opts.repoRoot);
   const firstParty = opts.firstParty === false ? null : loadFirstPartyCatalogInputs(repoRoot);
   const registry = opts.registryRoot ? loadRegistryCatalogInputs(opts.registryRoot) : null;
   const tags = opts.tags !== undefined ? opts.tags : listSkillTags(repoRoot);
-  const catalog = buildPublicCatalog({ firstParty, registry, tags });
+  const approvals = registry ? await resolveRegistryApprovals(registry, opts) : {};
+  const catalog = buildPublicCatalog({ firstParty, registry, tags, approvals });
   return { catalog, json: serializeCatalogJson(catalog), markdown: renderCatalogMarkdown(catalog) };
 }
 
@@ -170,10 +287,10 @@ function outputPaths(repoRoot, outDir) {
 
 /**
  * Write docs/catalog/skills.{json,md}.
- * @param {{ repoRoot: string, outDir?: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null }} opts
+ * @param {{ repoRoot: string, outDir?: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null, approvalVerify?: object }} opts
  */
-function writeCatalogFiles(opts) {
-  const out = renderCatalogOutputs(opts);
+async function writeCatalogFiles(opts) {
+  const out = await renderCatalogOutputs(opts);
   const p = outputPaths(opts.repoRoot, opts.outDir);
   fs.mkdirSync(p.dir, { recursive: true });
   const changed = [];
@@ -190,11 +307,11 @@ function writeCatalogFiles(opts) {
 
 /**
  * Compare committed outputs to a fresh render. Missing files count as drift.
- * @param {{ repoRoot: string, outDir?: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null }} opts
- * @returns {{ ok: boolean, drift: string[] }}
+ * @param {{ repoRoot: string, outDir?: string, registryRoot?: string|null, firstParty?: boolean, tags?: Array|null, approvalVerify?: object }} opts
+ * @returns {Promise<{ ok: boolean, drift: string[] }>}
  */
-function checkCatalogFiles(opts) {
-  const out = renderCatalogOutputs(opts);
+async function checkCatalogFiles(opts) {
+  const out = await renderCatalogOutputs(opts);
   const p = outputPaths(opts.repoRoot, opts.outDir);
   const drift = [];
   for (const [file, body] of [[p.json, out.json], [p.md, out.markdown]]) {
@@ -212,6 +329,8 @@ module.exports = {
   listSkillTags,
   loadFirstPartyCatalogInputs,
   loadRegistryCatalogInputs,
+  recomputeContent,
+  resolveRegistryApprovals,
   renderCatalogOutputs,
   writeCatalogFiles,
   checkCatalogFiles,

@@ -7,7 +7,7 @@ How dependency updates and security patches reach `main` in `agentic-swe/agentic
 The founder is the only maintainer and decides anything that changes what the pack depends on or how dependency automation works:
 
 - adding or removing a dependency, a major-version bump, or a new or changed `overrides` entry in `package.json`;
-- dismissing a Dependabot alert, or changing Dependabot repository settings or a `.github/dependabot.yml`;
+- dismissing a Dependabot alert, or changing Dependabot repository settings or [`.github/dependabot.yml`](../../.github/dependabot.yml) (the founder approved the current file in PD-75);
 - what to do when an advisory has no fixed version (see [No fixed version](#no-fixed-version)).
 
 A maintainer or an agent working under the normal PR loop (fork → PR → required checks → squash merge) may prepare and merge a patch or minor bump of an existing dependency by following [Redoing a Dependabot pull request](#redoing-a-dependabot-pull-request). Everything else goes to the founder as a question or a draft PR.
@@ -19,11 +19,14 @@ A maintainer or an agent working under the normal PR loop (fork → PR → requi
 | `package.json` `dependencies` (`ajv`, `minimatch`) and `overrides` | `package-lock.json` | Runtime dependencies installed by `install.sh`, `install.ps1`, and npm | Yes; checked by the CI audit gate |
 | `package.json` `devDependencies` (`ws`) | `package-lock.json` | Used by tests only | Yes |
 | `agents/plugin-runtime/brainstorm-server/package.json` (`chokidar`, `ws`) | its own `package-lock.json` | Optional local brainstorm server; not part of the root install | Yes; tested separately (below) |
-| `bench/corpus/*/repo/package.json`, `bench/tasks/*/repo/package.json`, `test/fixtures/**/package.json` | none | Frozen benchmark and test fixtures; never installed | **No.** A change would alter recorded fixtures. Alerts for these paths go to the founder to dismiss |
+| `bench/corpus/*/repo/package.json`, `bench/tasks/*/repo/package.json`, `test/fixtures/**/package.json` | none | Frozen benchmark and test fixtures; never installed | **No.** A change would alter recorded fixtures. `.github/dependabot.yml` ignores every dependency in these directories. Alerts for these paths go to the founder to dismiss |
+
+`examples/golden-path-demo/package.json` and `integrations/vscode/package.json` declare no dependencies, so there is nothing to update; they are not listed in `.github/dependabot.yml`. `test/dependabot-config.test.js` fails if either gains a dependency or a new manifest appears outside the table above.
 
 ## What runs automatically
 
-- **Dependabot alerts and Dependabot security updates** are enabled in the repository settings. With no `.github/dependabot.yml`, Dependabot opens pull requests only for security updates, not routine version updates.
+- **Dependabot alerts and Dependabot security updates** are enabled in the repository settings.
+- **[`.github/dependabot.yml`](../../.github/dependabot.yml)** (approved in PD-75) turns routine version updates off: the npm entries for `/` and `/agents/plugin-runtime/brainstorm-server` set `open-pull-requests-limit: 0`, so Dependabot opens pull requests only for security updates. That limit does not apply to security updates, which have their own fixed limit. A third npm entry covers the fixture directories (`/bench/corpus/*/repo`, `/bench/tasks/*/repo`, `/test/fixtures/**`) and ignores every dependency there, so Dependabot opens no pull requests for them, security updates included. No other ecosystem is configured. `test/dependabot-config.test.js` fails if a limit is not 0, another ecosystem appears, or the fixture ignore is removed.
 - **CI audit gate:** the required `test (22)` job runs `npm audit --omit=dev --audit-level=high` on the root package ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)). A high or critical advisory in a runtime dependency fails every PR until it is fixed. The gate has no allowlist and does not cover `devDependencies` or the brainstorm server, so those are checked by hand when you update them (below).
 
 ## DCO stays strict
@@ -85,7 +88,7 @@ When a Dependabot alert or security PR appears:
 
 1. **Locate it.** Find which manifest and dependency type it is in, using the table in [What is in scope](#what-is-in-scope). Runtime dependencies and `overrides` come first. A high or critical advisory there also turns the CI audit gate red for everyone.
 2. **Fixed version available:** redo the bot PR as above. If there is no bot PR (for example, the advisory is in a transitive dependency), make the smallest change that reaches a fixed version: a patch or minor bump of the direct dependency, or, with founder approval, an `overrides` entry. Then follow steps 2–7.
-3. **Fixture paths:** do not edit the frozen manifests. Tell the founder, who dismisses the alert as not used. A failed Dependabot update job for one of these paths (for example `bench/corpus/ritual-version-sync-c/repo` on 2026-12-05, `minimatch`) needs no code change.
+3. **Fixture paths:** do not edit the frozen manifests. `.github/dependabot.yml` keeps Dependabot from opening pull requests for them, but alerts can still appear. Tell the founder, who dismisses the alert as not used. A failed Dependabot update job for one of these paths (for example `bench/corpus/ritual-version-sync-c/repo` on 2026-12-05, `minimatch`) needs no code change.
 4. **Exploited, or affects users:** treat it as an incident ([`incident-response.md`](incident-response.md)). The release and rollback steps are in [`RELEASE-CHECKLIST.md`](../RELEASE-CHECKLIST.md).
 
 ### No fixed version

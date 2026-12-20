@@ -36,6 +36,8 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/agentic-swe/agentic-swe/main/install.ps1 | iex
 ```
 
+The script comes from `main`, but it installs the latest published release and checks the download against the SHA-256 written into the script. To install unreleased code from `main` instead, set `AGENTIC_SWE_REF=main`; that download has no published checksum and the installer warns that it is not verified. Pinning a release and changing the install location are covered in the [host install guides](docs/hosts/README.md#install-the-cli).
+
 From the root of the git repository you want to configure, run setup for your host, then check the result:
 
 ```bash
@@ -50,7 +52,7 @@ agentic-swe doctor
 | **Codex** | `codex` | yes — `PreToolUse`; approve the repository hooks when Codex asks |
 | **OpenCode** | `opencode` | yes — `tool.execute.before` |
 
-Omit `--host` to configure the installed hosts that setup detects. More hosts and their limits: [Install & first run](#install--first-run).
+Omit `--host` to configure the installed hosts that setup detects. More hosts and their limits: [Install & first run](#install--first-run). Step-by-step guide for each host, with a compatibility matrix: [`docs/hosts/`](docs/hosts/README.md).
 
 Then start a work item from your host's agent chat:
 
@@ -189,13 +191,13 @@ Beyond the [Quickstart](#quickstart) above, alternate paths:
 
 Where a host exposes a pre-tool hook, the policy hook checks the tool calls that host routes through it against [Policy-as-Code](references/policy-as-code.md). It is a cooperative control, not a sandbox (see [`SECURITY.md`](SECURITY.md)). `agentic-swe host-parity --json` reports `policy_hook` per host from [`config/host-adapters.json`](config/host-adapters.json). VS Code agent hooks exist only as **Preview** in official docs (verified 2026-11-05) — `policy_hook` stays false for the `vscode` host; Copilot-in-VS-Code is covered by the `copilot` host. Gemini CLI has no verified pre-tool hook contract and relies on instructions only.
 
-Run setup from the root of the git repository you want to configure. It refuses a subdirectory, and a directory outside git unless you pass `--allow-non-git`. It shows the target and the planned changes, and waits for confirmation. `--yes` skips the question. `--dry-run` only prints the plan. Run setup without `--host` to auto-detect installed hosts, or use `--host all`. Run `agentic-swe doctor` to verify an installation. Maintainers see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
+Run setup from the root of the git repository you want to configure. It refuses a subdirectory, and a directory outside git unless you pass `--allow-non-git`. It shows the target and the planned changes, and waits for confirmation. `--yes` skips the question. `--dry-run` only prints the plan. Run setup without `--host` to auto-detect installed hosts, or use `--host all`. Run `agentic-swe doctor` to verify an installation. When setup or doctor prints a `code:` line, look the code up in [`docs/troubleshooting.md`](docs/troubleshooting.md). Maintainers see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 **npm registry (E7):** the repo `.npmrc` pins `registry=https://registry.npmjs.org/`. If `~/.npmrc` points at an internal mirror (e.g. unpm), set `npm_config_registry=https://registry.npmjs.org/` for install/verify/test — see [docs/PUBLISHING.md](docs/PUBLISHING.md#local-install--registry-e7).
 
 Codex requires approval of repository/plugin hooks. Windsurf hooks are disabled in Restricted Mode. Copilot hooks cover CLI and coding-agent environments; generic IDE chat transcript capture is not guaranteed. The VS Code extension performs automatic memory maintenance but cannot read another extension's private transcript. Cline, Roo, Continue, Junie/JetBrains, Zed, and similar hosts can use `AGENTS.md` plus the MCP fallback in [`integrations/fallback/README.md`](integrations/fallback/README.md).
 
-→ [Full installation guide](https://agentic-swe.github.io/agentic-swe/docs/installation) · [Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)
+→ [Host install guides and compatibility matrix](docs/hosts/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Golden path](docs/golden-path.md) (first run on a sample project)
 
 ---
 
@@ -246,7 +248,7 @@ Across 10 categories — Language Specialists (29), Infrastructure (16), Special
 
 A single **Hypervisor session** owns transitions, gates, and synthesis. Three **core agents** — **developer**, **git-operations**, **pr-manager** — carry bounded work. A **design panel** (architect, security, adversarial) reviews the design on the rigorous track, as background agents where the host supports them. Specialists come from the <!-- catalog-counts:start kind=short-total -->138+ subagents<!-- catalog-counts:end --> catalog, auto-selected from repo signals.
 
-→ [Architecture overview](https://agentic-swe.github.io/agentic-swe/docs/architecture) (full diagram)
+→ [Architecture overview](https://agentic-swe.github.io/agentic-swe/guide/#architecture) (full diagram)
 
 ---
 

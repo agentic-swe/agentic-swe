@@ -6,13 +6,16 @@ Agentic SWE is maintained by one person in their own time. Help is best effort: 
 
 | You want to | Use |
 |---|---|
-| Report a bug | [GitHub Issues](https://github.com/agentic-swe/agentic-swe/issues/new/choose), bug template |
-| Request a feature or propose a skill | [GitHub Issues](https://github.com/agentic-swe/agentic-swe/issues/new/choose), feature or skill-submission template |
-| Ask a usage question or share an idea | [GitHub Discussions](https://github.com/agentic-swe/agentic-swe/discussions) |
-| Report a security vulnerability | Private vulnerability reporting, as described in [`SECURITY.md`](SECURITY.md). Do not open a public issue. |
+| Report a bug | [Bug report form](https://github.com/agentic-swe/agentic-swe/issues/new?template=bug_report.yml) |
+| Report a documentation problem | [Documentation form](https://github.com/agentic-swe/agentic-swe/issues/new?template=docs_report.yml) |
+| Request a specific feature | [Feature request form](https://github.com/agentic-swe/agentic-swe/issues/new?template=feature_request.yml) |
+| Propose a skill package | [Skill submission template](https://github.com/agentic-swe/agentic-swe/issues/new?template=skill_submission.md) and the [skill contribution guide](docs/skill-contribution.md) |
+| Ask a usage question | [GitHub Discussions, Q&A](https://github.com/agentic-swe/agentic-swe/discussions/categories/q-a) |
+| Share an idea or an early proposal | [GitHub Discussions, Ideas](https://github.com/agentic-swe/agentic-swe/discussions/categories/ideas) |
+| Report a security vulnerability | Private vulnerability reporting, as described in [`SECURITY.md`](SECURITY.md): [open a private security advisory](https://github.com/agentic-swe/agentic-swe/security/advisories/new). Do not open a public issue. |
 | Contribute code, docs, or a skill | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
-Before opening an issue, please search existing issues and discussions, and read the [README](README.md).
+All issue forms are listed on the [new issue page](https://github.com/agentic-swe/agentic-swe/issues/new/choose). Blank issues are turned off so that every report includes the details needed to triage it. Before opening an issue, please search existing issues and [discussions](https://github.com/agentic-swe/agentic-swe/discussions), and read the [README](README.md).
 
 ## What to include in a bug report
 

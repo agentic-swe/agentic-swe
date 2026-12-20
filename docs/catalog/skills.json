@@ -1,5 +1,5 @@
 {
-  "catalog_version": 1,
+  "catalog_version": 2,
   "generator": "scripts/skill-catalog.cjs",
   "visibility": "public",
   "sources": {
@@ -13,6 +13,19 @@
     "active": 10,
     "deprecated": 0,
     "revoked": 0
+  },
+  "release_provenance": {
+    "archives": {
+      "checksums_file": "SHA256SUMS",
+      "produced_by": "npm run release:prepare",
+      "verify_command": "shasum -a 256 -c SHA256SUMS",
+      "scope": "per-release source archives attached to the GitHub release"
+    },
+    "npm": {
+      "status": "pending",
+      "attestation": null,
+      "note": "waits for the founder-approved npm trusted-publishing workflow; no npm provenance attestation exists yet"
+    }
   },
   "skills": [
     {
@@ -43,6 +56,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "8413e1e653ef72126c158f5b546494256ba2613223579aad11e27032c3bd3de2",
+          "recomputed_from": "skills/api-designer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/api-designer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -55,7 +89,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "8413e1e653ef72126c158f5b546494256ba2613223579aad11e27032c3bd3de2",
+              "recomputed_from": "skills/api-designer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/api-designer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -87,6 +141,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "1f32d066e9e810bb38abb3191ac5c9711189914dce252498e5f8f9d34c4ccff9",
+          "recomputed_from": "skills/backend-developer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/backend-developer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -99,7 +174,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "1f32d066e9e810bb38abb3191ac5c9711189914dce252498e5f8f9d34c4ccff9",
+              "recomputed_from": "skills/backend-developer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/backend-developer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -131,6 +226,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "eccd68f5b77c180bee28d71971285a54bee7f37747032153a59d237630aa07d4",
+          "recomputed_from": "skills/build-engineer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/build-engineer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -143,7 +259,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "eccd68f5b77c180bee28d71971285a54bee7f37747032153a59d237630aa07d4",
+              "recomputed_from": "skills/build-engineer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/build-engineer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -175,6 +311,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "38044cfbb4d1fb2a0fac8639118211b6baf947cda7136a847dd799abfff4aed5",
+          "recomputed_from": "skills/code-reviewer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/code-reviewer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -187,7 +344,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "38044cfbb4d1fb2a0fac8639118211b6baf947cda7136a847dd799abfff4aed5",
+              "recomputed_from": "skills/code-reviewer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/code-reviewer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -219,6 +396,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "4f71c5619ce8990487c88a1861138459aebca863285886fd555c1ee77b938499",
+          "recomputed_from": "skills/devops-engineer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/devops-engineer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -231,7 +429,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "4f71c5619ce8990487c88a1861138459aebca863285886fd555c1ee77b938499",
+              "recomputed_from": "skills/devops-engineer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/devops-engineer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -263,6 +481,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "11b4041a9f5772745a0dc40451774b3b115a1e3d18fe9fda059c0851bf454a85",
+          "recomputed_from": "skills/documentation-engineer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/documentation-engineer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -275,7 +514,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "11b4041a9f5772745a0dc40451774b3b115a1e3d18fe9fda059c0851bf454a85",
+              "recomputed_from": "skills/documentation-engineer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/documentation-engineer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -307,6 +566,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "35051740177e03923d4d75a4d395853ff3bea75a4e1c8edc0c73a9c1e0047f41",
+          "recomputed_from": "skills/microservices-architect/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/microservices-architect/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -319,7 +599,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "35051740177e03923d4d75a4d395853ff3bea75a4e1c8edc0c73a9c1e0047f41",
+              "recomputed_from": "skills/microservices-architect/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/microservices-architect/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -347,6 +647,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "1950bee0d916b39f367642c512f2882bf79902da02a62d5b4f20ff5c47c7892a",
+          "recomputed_from": "skills/repo-scan/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/repo-scan/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -359,7 +680,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "1950bee0d916b39f367642c512f2882bf79902da02a62d5b4f20ff5c47c7892a",
+              "recomputed_from": "skills/repo-scan/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/repo-scan/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -391,6 +732,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "2701ed39a6a7146a6197fface5cf89533fd94accc5bfc23018d08191fe789f0e",
+          "recomputed_from": "skills/security-engineer/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/security-engineer/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -403,7 +765,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "2701ed39a6a7146a6197fface5cf89533fd94accc5bfc23018d08191fe789f0e",
+              "recomputed_from": "skills/security-engineer/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/security-engineer/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     },
@@ -435,6 +817,27 @@
         ],
         "errors": []
       },
+      "provenance": {
+        "version": "1.0.0",
+        "content_digest": {
+          "algorithm": "sha256",
+          "value": "0d4fa351c00ace4c87a6c0935663cd90d6de4797fc9dc6cb3694492334e58b92",
+          "recomputed_from": "skills/test-automator/SKILL.md",
+          "verified": true
+        },
+        "git": {
+          "tag": "skill/test-automator/v1.0.0",
+          "status": "not-created",
+          "commit": null
+        },
+        "approval": {
+          "required": false,
+          "status": "not-required",
+          "ref": null,
+          "kind": null,
+          "code": null
+        }
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -447,7 +850,27 @@
           "validation_status": "verified",
           "sources": [
             "first-party-library"
-          ]
+          ],
+          "provenance": {
+            "content_digest": {
+              "algorithm": "sha256",
+              "value": "0d4fa351c00ace4c87a6c0935663cd90d6de4797fc9dc6cb3694492334e58b92",
+              "recomputed_from": "skills/test-automator/SKILL.md",
+              "verified": true
+            },
+            "git": {
+              "tag": "skill/test-automator/v1.0.0",
+              "status": "not-created",
+              "commit": null
+            },
+            "approval": {
+              "required": false,
+              "status": "not-required",
+              "ref": null,
+              "kind": null,
+              "code": null
+            }
+          }
         }
       ]
     }

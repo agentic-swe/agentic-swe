@@ -9,6 +9,7 @@ const { sha256Text } = require('../scripts/lib/install-state/hash.cjs');
 const {
   classifyDestination,
   isRuntimePath,
+  listOwnableFiles,
   readManifest,
   writeManifest,
 } = require('../scripts/lib/install-state/manifest.cjs');
@@ -23,6 +24,27 @@ test('runtime state is never classifiable as owned content', () => {
   assert.equal(isRuntimePath('jev.json'), true);
   assert.equal(isRuntimePath('skills/local/SKILL.md'), true);
   assert.equal(isRuntimePath('commands/work.md'), false);
+});
+
+test('only the destination-root skills/ tree is excluded from ownable files', (t) => {
+  const destination = tempDir(t);
+  for (const rel of [
+    'scripts/lib/skills/skill-router.cjs',
+    'integrations/demo/skills/x.md',
+    'skills/local/SKILL.md',
+    'node_modules/dep/index.js',
+    'install-receipts/r.json',
+    'jev.json',
+    'commands/work.md',
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(destination, rel)), { recursive: true });
+    fs.writeFileSync(path.join(destination, rel), 'x\n');
+  }
+  assert.deepEqual(listOwnableFiles(destination).sort(), [
+    'commands/work.md',
+    'integrations/demo/skills/x.md',
+    'scripts/lib/skills/skill-router.cjs',
+  ]);
 });
 
 test('classification separates current, drifted, preserved, and adoptable files', (t) => {

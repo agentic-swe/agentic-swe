@@ -1,0 +1,29 @@
+name: Documentation problem
+description: Docs are wrong, missing, or unclear
+labels:
+  - documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when the documentation does not match what Agentic SWE does, or leaves out something you needed. If the software itself misbehaves, use the [bug report form](https://github.com/agentic-swe/agentic-swe/issues/new?template=bug_report.yml) instead.
+  - type: input
+    id: location
+    attributes:
+      label: Page or file
+      description: Path in the repository or a link to the page.
+      placeholder: docs/roadmap.md
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, missing, or unclear
+      description: Quote the text if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix
+      description: What the documentation should say instead, if you know.

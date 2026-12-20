@@ -1,6 +1,6 @@
 # Golden path demo (scratch target repo)
 
-Minimal project for trying **[Golden path](https://agentic-swe.github.io/agentic-swe/docs/golden-path)** in Claude Code (or any host following the same policy). Copy this folder into a new git repository or merge **`src/counter.js`** into your existing app and point **`/work`** at it.
+Minimal project for trying the **[golden path](../../docs/golden-path.md)** in Claude Code (or any supported host). Copy this folder into a new git repository or merge **`src/counter.js`** into your existing app and point **`/work`** at it.
 
 ## What is here
 
@@ -26,7 +26,11 @@ Open the folder in **Claude Code** with **agentic-swe** installed, then:
 /work Fix countItems in src/counter.js so it returns the correct number of elements; run npm test and keep evidence in .worklogs
 ```
 
-Do **not** commit **`.worklogs/`** to public forks if your policy forbids it — use a private scratch repo or add **`.worklogs/`** to **`.gitignore`**.
+The agent stops at `approval-wait`; approve in your own terminal with `agentic-swe work approve --work-dir .worklogs/<id> --decision approved`, then run `/receipt`.
+
+Do **not** commit **`.worklogs/`** to public forks if your policy forbids it — use a private scratch repo or add **`.worklogs/`** to **`.gitignore`** (`agentic-swe setup` adds it).
+
+The pack's CI runs the engine side of this flow on a copy of this folder (`test/golden-path.test.js`), with recorded artifacts in place of the agent's work. Three more sample projects (a library, a CLI, and an HTTP API) are listed in the [golden path](../../docs/golden-path.md#sample-projects).
 
 ## Public link
 

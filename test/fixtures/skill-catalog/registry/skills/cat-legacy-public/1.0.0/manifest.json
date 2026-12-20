@@ -1,0 +1,42 @@
+{
+  "name": "cat-legacy-public",
+  "version": "1.0.0",
+  "description": "Catalog fixture cat-legacy-public 1.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "MIT",
+    "authors": [
+      "fixture-author"
+    ]
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "0ff319c4d7b040dbc66f20ed3ca8241ec6946e08cce75d3dc178b9ec23483ca2"
+}

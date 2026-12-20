@@ -1,0 +1,37 @@
+{
+  "kind": "install-harness-recording",
+  "source": "Recorded live on darwin-arm64 on 2026-12-06 with --record. --ref v0.0.0-missing (archive returns 404).",
+  "expect": {
+    "attempts": [
+      "download:INSTALL_DOWNLOAD_FAILED"
+    ]
+  },
+  "recorded_at": "2026-12-06T14:49:57.396Z",
+  "note": "Recorded by scripts/install-success-harness.cjs --record (temporary paths replaced).",
+  "ref": "v0.0.0-missing",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "installer": "install.sh",
+  "host": "codex",
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "22.23.1"
+  },
+  "attempts": [
+    {
+      "steps": {
+        "install": {
+          "status": 56,
+          "signal": null,
+          "error": null,
+          "stdout": "Downloading Agentic SWE (v0.0.0-missing)...\n",
+          "stderr": "curl: (56) The requested URL returned error: 404\n",
+          "files": {
+            "entry": false,
+            "launcher": false
+          }
+        }
+      }
+    }
+  ]
+}

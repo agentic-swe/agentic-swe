@@ -1,0 +1,42 @@
+{
+  "name": "cat-mixed",
+  "version": "2.0.0",
+  "description": "Catalog fixture cat-mixed 2.0.0",
+  "kind": "prompt",
+  "inputs": [
+    {
+      "name": "task",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "string"
+    }
+  ],
+  "dependencies": [],
+  "permissions": [],
+  "runtime": {
+    "node": ">=22.0.0"
+  },
+  "compatibility": {
+    "pack": "^3.4.0"
+  },
+  "validation": {
+    "rules": [
+      "schema",
+      "digest-pin"
+    ]
+  },
+  "provenance": {
+    "origin": "third-party",
+    "license": "MIT",
+    "authors": [
+      "fixture-author"
+    ]
+  },
+  "maintainer": "fixture-maintainer",
+  "digest": "2656cf3e8dd89987baae9b03130a4fdd9ba45e0890655f4b99af9e6e83ec3e8b"
+}

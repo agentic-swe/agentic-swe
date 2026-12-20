@@ -9,6 +9,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const {
   assertAllowedCommand,
+  extractReleaseSection,
   extractUnreleased,
   formatSha256Sums,
   gzipDeterministic,
@@ -32,6 +33,38 @@ const GIT_ENV = {
 };
 
 let scratch;
+
+/** The fixture CHANGELOG after a version bump moved the [Unreleased] entries into `## [version]`. */
+const POST_BUMP_CHANGELOG = (version) => [
+  '# Changelog',
+  '',
+  '## [Unreleased]',
+  '',
+  `## [${version}] - 2026-01-03`,
+  '',
+  '### Changed',
+  '',
+  '- **Moved breaking change:** the fixture now needs a newer runtime.',
+  '',
+  '### Fixed',
+  '',
+  '- Moved bug fix entry.',
+  '',
+  '## [1.2.2] - 2026-01-01',
+  '',
+  '### Fixed',
+  '',
+  '- Older entry that must not appear in the release notes.',
+  '',
+].join('\n');
+
+function postBump(version, extra = (s) => s) {
+  return (dir) => {
+    fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), extra(POST_BUMP_CHANGELOG(version)));
+    const p = path.join(dir, 'package.json');
+    fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('"1.2.3"', JSON.stringify(version)));
+  };
+}
 
 function gitIn(cwd, args) {
   const r = spawnSync('git', args, {
@@ -174,6 +207,42 @@ describe('AE-045a release:prepare pure helpers', () => {
     assert.throws(() => extractUnreleased(''), (e) => e.code === 'CHANGELOG_UNRELEASED_MISSING');
   });
 
+  it('uses the ## [version] section after a bump, else [Unreleased]; counts leftover [Unreleased] entries', () => {
+    const pre = extractReleaseSection(fs.readFileSync(path.join(fixtureRepo, 'CHANGELOG.md'), 'utf8'), '1.2.3');
+    assert.deepEqual([pre.section, pre.bullets, pre.unreleased_entries], ['Unreleased', 2, 2]);
+
+    const post = extractReleaseSection(POST_BUMP_CHANGELOG('1.2.3'), '1.2.3');
+    assert.deepEqual([post.section, post.bullets, post.unreleased_entries], ['1.2.3', 2, 0]);
+    assert.match(post.body, /Moved breaking change/);
+    assert.doesNotMatch(post.body, /Older entry/);
+
+    const noUnreleased = extractReleaseSection('# Changelog\n\n## [1.2.3]\n\n- only\n', '1.2.3');
+    assert.deepEqual([noUnreleased.section, noUnreleased.bullets, noUnreleased.unreleased_entries], ['1.2.3', 1, 0]);
+
+    const leftover = extractReleaseSection(POST_BUMP_CHANGELOG('1.2.3').replace('## [Unreleased]\n', '## [Unreleased]\n\n- Late entry.\n'), '1.2.3');
+    assert.equal(leftover.unreleased_entries, 1);
+    assert.doesNotMatch(leftover.body, /Late entry/);
+  });
+
+  it('matches the exact version heading only and fails closed on empty or duplicate sections', () => {
+    const rc = '## [Unreleased]\n\n## [4.0.0-rc.10]\n\n- ten\n\n## [4.0.0-rc.1] - 2026-12-06\n\n- one\n';
+    assert.match(extractReleaseSection(rc, '4.0.0-rc.1').body, /^- one$/);
+    assert.throws(() => extractReleaseSection('## [Unreleased]\n\n## [4.0.0-rc.1]\n\n- rc\n', '4.0.0'), (e) => e.code === 'CHANGELOG_UNRELEASED_EMPTY');
+    assert.equal(extractReleaseSection('## [Unreleased]\n\n- x\n\n## [4x0x0]\n\n- y\n', '4.0.0').section, 'Unreleased', 'dots are literal');
+    assert.throws(
+      () => extractReleaseSection('## [Unreleased]\n\n## [1.2.3] - 2026-01-03\n\n### Fixed\n\n## [1.2.2]\n\n- old\n', '1.2.3'),
+      (e) => e.code === 'CHANGELOG_SECTION_EMPTY'
+    );
+    assert.throws(
+      () => extractReleaseSection('## [1.2.3]\n\n- a\n\n## [1.2.3]\n\n- b\n', '1.2.3'),
+      (e) => e.code === 'CHANGELOG_SECTION_DUPLICATE'
+    );
+    assert.throws(
+      () => extractReleaseSection('# Changelog\n\n## [1.2.2]\n\n- old\n', '1.2.3'),
+      (e) => e.code === 'CHANGELOG_UNRELEASED_MISSING' && /no "## \[1\.2\.3\]" section/.test(e.message)
+    );
+  });
+
   it('accepts vX.Y.Z and vX.Y.Z-rc.N only; rc maps to npm dist-tag next', () => {
     assert.deepEqual(validateTag('v4.0.0-rc.1'), { version: '4.0.0-rc.1', prerelease: true, npm_dist_tag: 'next' });
     assert.deepEqual(validateTag('v4.0.0'), { version: '4.0.0', prerelease: false, npm_dist_tag: 'latest' });
@@ -234,6 +303,7 @@ describe('AE-045a release:prepare --dry-run (temp repo fixture)', posixOnly, () 
     assert.deepEqual(ev.verify.command, ['npm', 'run', 'verify']);
     assert.equal(ev.verify.exit_code, 0);
     assert.equal(ev.tags_unchanged, true);
+    assert.deepEqual(ev.changelog, { section: 'Unreleased', entries: 2 });
 
     for (const f of ['RELEASE-NOTES.md', 'release-evidence.json', 'SHA256SUMS', 'npm-test.log', 'npm-verify.log']) {
       assert.ok(fs.existsSync(path.join(out, f)), f);
@@ -265,6 +335,31 @@ describe('AE-045a release:prepare --dry-run (temp repo fixture)', posixOnly, () 
     const listing = spawnSync('tar', ['-tzf', path.join(out, 'agentic-swe-v1.2.3.tar.gz')], { encoding: 'utf8', shell: false });
     assert.equal(listing.status, 0, listing.stderr);
     assert.match(listing.stdout, /^agentic-swe-1\.2\.3\/package\.json$/m);
+  });
+
+  it('after a version bump (empty [Unreleased]) takes the notes from the ## [version] section, final and rc', () => {
+    for (const [version, tag] of [['1.2.3', 'v1.2.3'], ['1.2.3-rc.1', 'v1.2.3-rc.1']]) {
+      const repo = makeRepo({ mutate: postBump(version) });
+      const out = outPath(`post-${version}`);
+      const r = runPrepare(['--dry-run', '--repo', repo, '--tag', tag, '--out', out]);
+      assert.equal(r.status, 0, r.stderr || r.stdout);
+      assert.equal(r.json.status, 'READY');
+      assert.deepEqual(r.json.blockers, []);
+      assert.deepEqual(r.json.changelog, { section: version, entries: 2 });
+      const notes = fs.readFileSync(path.join(out, 'RELEASE-NOTES.md'), 'utf8');
+      assert.match(notes, /Moved breaking change/);
+      assert.match(notes, /Moved bug fix entry/);
+      assert.doesNotMatch(notes, /Older entry/);
+      assert.doesNotMatch(notes, /^## \[/m, 'section headings are not copied into the notes');
+    }
+  });
+
+  it('flags [Unreleased] entries left behind after the bump as NOT_READY', () => {
+    const repo = makeRepo({ mutate: postBump('1.2.3', (s) => s.replace('## [Unreleased]\n', '## [Unreleased]\n\n- Late entry.\n')) });
+    const r = runPrepare(['--dry-run', '--repo', repo, '--out', outPath('leftover')]);
+    assert.equal(r.status, 1);
+    assert.deepEqual(r.json.blockers.map((b) => b.code), ['CHANGELOG_UNRELEASED_NOT_EMPTY']);
+    assert.deepEqual(r.json.changelog, { section: '1.2.3', entries: 2 });
   });
 
   it('defaults to a fresh temp out dir and accepts a git-ignored --out inside the repo', () => {
@@ -378,7 +473,8 @@ describe('AE-045a release:prepare --dry-run (temp repo fixture)', posixOnly, () 
     });
     const e = runPrepare(['--dry-run', '--repo', existing, '--out', outPath('exists')]);
     assert.equal(e.status, 1);
-    assert.deepEqual(e.json.blockers.map((b) => b.code), ['TAG_EXISTS']);
+    // v1.2.2 already has a CHANGELOG section, so the fixture's [Unreleased] entries are also flagged.
+    assert.deepEqual(e.json.blockers.map((b) => b.code), ['CHANGELOG_UNRELEASED_NOT_EMPTY', 'TAG_EXISTS']);
     assert.equal(e.json.tags_unchanged, true);
 
     const mismatch = makeRepo();
@@ -396,6 +492,11 @@ describe('AE-045a release:prepare --dry-run (temp repo fixture)', posixOnly, () 
       mutate: (d) => fs.writeFileSync(path.join(d, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n## [1.2.2]\n\n- old\n'),
     });
     assert.equal(runPrepare(['--dry-run', '--repo', emptyUnreleased]).json.code, 'CHANGELOG_UNRELEASED_EMPTY');
+
+    const emptySection = makeRepo({
+      mutate: (d) => fs.writeFileSync(path.join(d, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-01-03\n\n## [1.2.2]\n\n- old\n'),
+    });
+    assert.equal(runPrepare(['--dry-run', '--repo', emptySection]).json.code, 'CHANGELOG_SECTION_EMPTY');
 
     const noVersion = makeRepo({
       mutate: (d) => fs.writeFileSync(path.join(d, 'package.json'), '{"name":"x","scripts":{}}\n'),

@@ -1,0 +1,37 @@
+{
+  "kind": "install-harness-recording",
+  "source": "Synthesized from the messages in install.ps1 (no Windows machine was available to record one). Replace with a recording from the workflow's windows-latest job.",
+  "expect": {
+    "attempts": [
+      "checksum:INSTALL_CHECKSUM_MISMATCH"
+    ]
+  },
+  "recorded_at": "2026-12-06T00:00:00.000Z",
+  "note": "Synthesized, not recorded.",
+  "ref": "v3.4.0",
+  "sha256": "60224da704363fedefe3a49250adb9ba72dce8637d599ecbd8170ce26327189a",
+  "installer": "install.ps1",
+  "host": "codex",
+  "platform": {
+    "os": "win32",
+    "arch": "x64",
+    "node": "22.23.1"
+  },
+  "attempts": [
+    {
+      "steps": {
+        "install": {
+          "status": 1,
+          "signal": null,
+          "error": null,
+          "stdout": "Downloading Agentic SWE (v3.4.0)...\n",
+          "stderr": "SHA-256 mismatch for https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.zip\n  expected 0000000000000000000000000000000000000000000000000000000000000000\n  actual   60224da704363fedefe3a49250adb9ba72dce8637d599ecbd8170ce26327189a\nAt $PACK\\install.ps1:55 char:13\n+ throw \"SHA-256 mismatch for $ArchiveUrl`n  expected $($ExpectedSha256.ToLowerInvariant())`n  actual   $ActualSha256\"\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n    + CategoryInfo          : OperationStopped: (SHA-256 mismatch for https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.zip:String) [], RuntimeException\n    + FullyQualifiedErrorId : SHA-256 mismatch for https://github.com/agentic-swe/agentic-swe/archive/v3.4.0.zip\n",
+          "files": {
+            "entry": false,
+            "launcher": false
+          }
+        }
+      }
+    }
+  ]
+}

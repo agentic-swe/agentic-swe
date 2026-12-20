@@ -11,7 +11,7 @@ Thanks for your interest. This document covers how to propose changes to the **p
 | Branch names and maintainer settings | [`docs/branch-workflow.md`](docs/branch-workflow.md) |
 | Skill packages | [`docs/skill-contribution.md`](docs/skill-contribution.md) |
 
-Issue templates: [bug](.github/ISSUE_TEMPLATE/bug_report.md) · [feature](.github/ISSUE_TEMPLATE/feature_request.md) · [skill submission](.github/ISSUE_TEMPLATE/skill_submission.md).  
+Issue templates: [bug](.github/ISSUE_TEMPLATE/bug_report.yml) · [feature](.github/ISSUE_TEMPLATE/feature_request.yml) · [documentation](.github/ISSUE_TEMPLATE/docs_report.yml) · [skill submission](.github/ISSUE_TEMPLATE/skill_submission.md). Questions and ideas go to Discussions; [`SUPPORT.md`](SUPPORT.md) lists every channel.  
 PR templates: [default](.github/PULL_REQUEST_TEMPLATE.md) · [skill](.github/PULL_REQUEST_TEMPLATE/skill.md).
 
 ## Before you start

@@ -1,0 +1,6 @@
+{
+  "name": "@agentic-swe/agentic-swe",
+  "version": "3.4.0",
+  "private": true,
+  "description": "Fixture for test/distribution-health.test.js"
+}

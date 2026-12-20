@@ -54,7 +54,7 @@ If the downloaded archive had extracted to different files than the tagged commi
 | 4 | Release tags are not protected by a ruleset; the only active ruleset (14700106) targets the `main` branch | A deleted and re-created tag would change what the archive URL serves, and only the `git ls-remote` check above would notice | Maintainer decision: consider a tag ruleset. Agents cannot change rulesets (PD-73) |
 | 5 | GitHub archive bytes cannot be reproduced from git | An investigator or user cannot confirm a checksum independently, only content | Documented in this record; AE-045b may prefer release-attached archives whose bytes are reproducible for the same tool versions |
 | 6 | One maintainer, no backup | Time to notice and to respond is unbounded if the maintainer is away | Recorded risk ([`GOVERNANCE.md`](../../GOVERNANCE.md#bus-factor-risk)) |
-| 7 | No issue guidance for integrity reports | The reporter used the bug template in public | *Planned:* AE-046e (issue-form refresh) points integrity concerns at private vulnerability reporting |
+| 7 | No issue guidance for integrity reports | The reporter used the bug template in public | Done in AE-046e: the [bug report form](../../.github/ISSUE_TEMPLATE/bug_report.yml) and the [new-issue page](../../.github/ISSUE_TEMPLATE/config.yml) send vulnerabilities and suspected tampering to private vulnerability reporting |
 
 ## Outcome
 

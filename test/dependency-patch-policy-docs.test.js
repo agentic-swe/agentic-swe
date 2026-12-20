@@ -108,5 +108,15 @@ test('policy matches the repository it describes', () => {
   assert.ok(fs.existsSync(path.join(REPO_ROOT, 'test', 'brainstorm-server.test.js')));
 
   const dependabotConfig = ['.github/dependabot.yml', '.github/dependabot.yaml'].some((f) => fs.existsSync(path.join(REPO_ROOT, f)));
-  if (!dependabotConfig) assert.match(md, /no `\.github\/dependabot\.yml`/i, 'policy states there is no dependabot.yml');
+  if (!dependabotConfig) {
+    assert.match(md, /no `\.github\/dependabot\.yml`/i, 'policy states there is no dependabot.yml');
+  } else {
+    assert.doesNotMatch(md, /no `\.github\/dependabot\.yml`/i, 'policy does not claim the file is absent');
+    assert.ok(md.includes('](../../.github/dependabot.yml)'), 'policy links .github/dependabot.yml');
+    assert.match(md, /PD-75/, 'policy names the approving decision');
+    assert.match(md, /open-pull-requests-limit: 0/, 'policy states version updates are off');
+    for (const dir of ['/bench/corpus/*/repo', '/bench/tasks/*/repo', '/test/fixtures/**']) {
+      assert.ok(md.includes(`\`${dir}\``), `policy lists ignored fixture directory ${dir}`);
+    }
+  }
 });

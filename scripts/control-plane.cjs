@@ -7,6 +7,7 @@ const { scanSurfaces } = require('./lib/agent-surface/scan.cjs');
 const { listInstalled, repair, updateInstalled, uninstall } = require('./lib/install-state/lifecycle.cjs');
 const { sha256File } = require('./lib/install-state/hash.cjs');
 const { PORTABLE_ENTRIES } = require('./lib/install-state/hosts.cjs');
+const { troubleshootingRef } = require('./lib/install-state/setup-errors.cjs');
 
 const packRoot = path.resolve(__dirname, '..');
 
@@ -99,6 +100,9 @@ function main() {
     else runLifecycle(command, opts);
   } catch (error) {
     console.error(`error: ${error.message || error}`);
+    if (error && typeof error.code === 'string' && /^SETUP_[A-Z][A-Z_]*$/.test(error.code)) {
+      console.error(`code: ${error.code} (see ${troubleshootingRef(error.code)})`);
+    }
     process.exitCode = 1;
   }
 }

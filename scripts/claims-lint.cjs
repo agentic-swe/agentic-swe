@@ -9,7 +9,14 @@
  *   2. every register claim still quotes its surface and its evidence resolves;
  *   3. every claim candidate on a surface (bold-lead README bullets, CHANGELOG
  *      entries in scanned sections, manifest descriptions) is mapped to a claim;
- *   4. every exemption is narrow, has a reason, and still matches something.
+ *   4. every exemption is narrow, has a reason, and still matches something;
+ *   5. a line citing the offline scorecard says "no agent task-success
+ *      measurement" and makes no performance or capability claim (AE-045g;
+ *      not exemptable).
+ *
+ * Launch copy (AE-046d, PD-71) is scanned too: every `*.md` directly under
+ * docs/launch/ and docs/launch/drafts/ gets rule 1 without claim mapping, and
+ * each draft must open with a DRAFT banner (the founder posts, agents draft).
  *
  * Usage:
  *   node scripts/claims-lint.cjs            # human-readable report, exit 1 on any problem
@@ -22,6 +29,11 @@ const { computeCatalogCounts } = require('./lib/catalog/counts.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const REGISTER_REL = 'docs/claims-register.json';
+const LAUNCH_DIRS = Object.freeze([
+  { dir: 'docs/launch', draft: false },
+  { dir: 'docs/launch/drafts', draft: true },
+]);
+const DRAFT_BANNER = /^>\s*\*\*DRAFT\b/;
 
 const VISION_LINE = 'One Dev Model. Unlimited Skills. Autonomous Agents.';
 const LABEL = /\b(?:direction|vision|planned|not (?:yet )?(?:available|implemented))\b/i;
@@ -217,6 +229,38 @@ function lintLine(ctx) {
   return findings;
 }
 
+const SCORECARD_RULE = 'scorecard-citation';
+const SCORECARD_MENTION = /\bbench\/scorecards\b|\bbench:scorecard\b|(?<!token[ -])\b(?:offline[ -])?score-?cards?\b/i;
+const SCORECARD_LIMIT = /\bno agent task-success measurement\b/gi;
+const SCORECARD_CAPABILITY = /\b(?:capabilit(?:y|ies)|prove[sn]?|proof|demonstrat(?:e|es|ed|ion)|outperform\w*|state[- ]of[- ]the[- ]art|sota|leaderboard|beats?|production[- ]ready|benchmark results?)\b/i;
+const SCORECARD_FIGURE = /\d[\d.,]*\s*%|[$€£]\s*\d|\b\d[\d.,]*\s*(?:ms|s|sec(?:ond)?s?|min(?:ute)?s?|tokens?)\b/i;
+
+/**
+ * AE-045g: the offline scorecard is fixture validation, not a capability
+ * result. Any surface line that cites it must carry the limit phrase and no
+ * performance, capability, or figure wording.
+ */
+function scorecardCitation(line) {
+  const mention = SCORECARD_MENTION.exec(line);
+  if (!mention) return [];
+  const hits = [];
+  const rest = line.replace(SCORECARD_LIMIT, (m) => ' '.repeat(m.length));
+  if (rest === line) {
+    hits.push({ index: mention.index, phrase: mention[0], detail: 'a line citing the offline scorecard must say "no agent task-success measurement"' });
+  }
+  for (const re of [PERF_WORDS, SCORECARD_CAPABILITY]) {
+    for (const m of findAll(re, rest)) {
+      if (!NEGATED_BEFORE.test(before(rest, m.index))) {
+        hits.push({ index: m.index, phrase: m.text, detail: 'the offline scorecard cannot be cited as capability or performance' });
+      }
+    }
+  }
+  for (const m of findAll(SCORECARD_FIGURE, rest)) {
+    hits.push({ index: m.index, phrase: m.text, detail: 'no figures next to an offline scorecard citation' });
+  }
+  return hits;
+}
+
 function compareVersions(a, b) {
   const pa = a.split(/[.-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : x));
   const pb = b.split(/[.-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : x));
@@ -275,7 +319,7 @@ function unitsFor(surface, text) {
           && compareVersions(section, historicalThrough) <= 0) return;
     }
 
-    const candidate = !fenced && (surface.kind === 'changelog'
+    const candidate = !fenced && surface.mapClaims !== false && (surface.kind === 'changelog'
       ? /^-\s+\S/.test(line)
       : /^\s*[-*]\s+\*\*/.test(line));
     out.push({ line, lineNo: i + 1, heading, generatedBlock: isGenerated, candidate });
@@ -302,6 +346,24 @@ function resolveField(obj, field) {
 
 function normalize(s) {
   return String(s).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Launch copy surfaces found on disk (not listed in the register).
+ * @returns {{ path: string, kind: 'markdown', mapClaims: false, draft: boolean }[]}
+ */
+function launchSurfaces(root) {
+  const out = [];
+  for (const { dir, draft } of LAUNCH_DIRS) {
+    const abs = path.join(root, dir);
+    if (!fs.existsSync(abs)) continue;
+    for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.isFile() && e.name.endsWith('.md')) {
+        out.push({ path: `${dir}/${e.name}`, kind: 'markdown', mapClaims: false, draft });
+      }
+    }
+  }
+  return out;
 }
 
 function loadRegister(root) {
@@ -390,7 +452,9 @@ function run({ root = ROOT, register } = {}) {
   }
 
   const scanned = [];
-  for (const surface of reg.surfaces || []) {
+  const registered = new Set((reg.surfaces || []).map((s) => s.path));
+  const allSurfaces = [...(reg.surfaces || []), ...launchSurfaces(root).filter((s) => !registered.has(s.path))];
+  for (const surface of allSurfaces) {
     const abs = path.join(root, surface.path);
     if (!fs.existsSync(abs)) {
       if (!surface.optional) errors.push(`required surface missing: ${surface.path}`);
@@ -398,6 +462,12 @@ function run({ root = ROOT, register } = {}) {
     }
     scanned.push(surface.path);
     const text = fs.readFileSync(abs, 'utf8');
+    if (surface.draft) {
+      const first = text.split(/\r?\n/).find((l) => l.trim() !== '');
+      if (!first || !DRAFT_BANNER.test(first)) {
+        errors.push(`${surface.path}: launch draft must open with a "> **DRAFT" banner (agents draft, the founder posts; PD-71)`);
+      }
+    }
     let units;
     try {
       units = unitsFor(surface, text);
@@ -418,6 +488,10 @@ function run({ root = ROOT, register } = {}) {
           && e.contains && u.line.includes(e.contains));
         if (ex) { usedExemptions.add(ex.id); continue; }
         violations.push({ file: surface.path, line: u.lineNo, rule: f.rule, phrase: f.phrase,
+          detail: f.detail, text: u.line.trim().slice(0, 200) });
+      }
+      for (const f of scorecardCitation(u.line)) {
+        violations.push({ file: surface.path, line: u.lineNo, rule: SCORECARD_RULE, phrase: f.phrase,
           detail: f.detail, text: u.line.trim().slice(0, 200) });
       }
       if (u.candidate) {
@@ -457,4 +531,7 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { RULES, VISION_LINE, lintLine, unitsFor, validateRegister, run, compareVersions, REGISTER_REL };
+module.exports = {
+  RULES, VISION_LINE, SCORECARD_RULE, lintLine, scorecardCitation, unitsFor, validateRegister, run, compareVersions,
+  launchSurfaces, REGISTER_REL, LAUNCH_DIRS,
+};
