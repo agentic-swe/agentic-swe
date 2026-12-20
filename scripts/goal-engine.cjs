@@ -90,12 +90,10 @@ Canonical edges: goal-state-machine.json. State template: templates/goal.json.
     const tpl = path.join(pluginRoot, 'templates', 'goal.json');
     const auditTpl = path.join(pluginRoot, 'templates', 'audit.log');
     const nowIso = new Date().toISOString();
-    let raw = fs.readFileSync(tpl, 'utf8');
-    raw = raw
-      .replace('<goal-id>', args.id)
-      .replace('<goal statement>', args.objective != null ? String(args.objective) : '')
-      .replace(/<ISO-8601 timestamp>/g, nowIso);
-    const goal = JSON.parse(raw);
+    // Assign on the parsed object; user text must never be spliced into raw JSON or replace() templates.
+    const goal = JSON.parse(fs.readFileSync(tpl, 'utf8'));
+    goal.goal_id = String(args.id);
+    goal.objective = args.objective != null ? String(args.objective) : '';
     goal.created_at = nowIso;
     goal.updated_at = nowIso;
     commitGoal(goalDir, goal, { type: 'init', at: nowIso });

@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`work init` / `goal init` no longer corrupt state on special characters:** `scripts/work-engine.cjs init --task` and `scripts/goal-engine.cjs init --objective` built `state.json` / `goal.json` by splicing the text into the raw template with `String.replace`. Double quotes, backslashes and newlines produced invalid JSON, and `$&`, `` $` ``, `$'` and `$$` were expanded as replacement patterns, so the saved task was silently altered. Both commands now parse the template and assign the fields on the object.
+- **Approval risk flags no longer miss changes when git is configured without `a/` `b/` prefixes:** `collectRiskFlags` returned zero flags (for example for a CI workflow change) when `diff.noprefix=true` or a custom `diff.srcPrefix` / `diff.dstPrefix` / `diff.mnemonicPrefix` was set. The engine's `git diff` now pins `--src-prefix=a/ --dst-prefix=b/ --no-ext-diff --no-textconv --no-color` and the config knobs that change the header, `parseUnifiedDiff` reads prefix-less, mnemonic-prefix, quoted and rename headers, and a non-empty diff that parses to zero files fails closed with `GIT_DIFF_FAILED` instead of reporting no flags.
 - **Acceptance gate (TD-15):** `pipeline.acceptance_command` runs via argv with `shell: false`. JSON string arrays are preferred; string form is allowlisted (`npm test`, `npm run <script>`, `node <relpath>`) and shell metacharacters fail closed with `ACCEPTANCE_UNSAFE`.
 - `resolvePolicy(repoRoot, packRoot)` loads `config/default-policy.json` from `packRoot` (it previously looked three directories above it).
 - Skill `source` metadata always uses forward slashes so Claude plugin YAML parse works on Windows.

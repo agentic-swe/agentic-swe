@@ -478,14 +478,17 @@ Commands:
     const now = new Date();
     const nowIso = now.toISOString();
     const timeoutIso = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
-    let stateRaw = fs.readFileSync(stateTpl, 'utf8');
+    // Parse the template first and assign values on the object. Never splice user text into the
+    // raw JSON string: quotes and backslashes break the JSON, and `$&`, `$'`, `$$` are special in
+    // String.prototype.replace replacement strings.
+    const state = JSON.parse(fs.readFileSync(stateTpl, 'utf8'));
     const task = args.task != null ? String(args.task) : '';
-    stateRaw = stateRaw
-      .replace('<work-id>', args.id)
-      .replace('<user task>', task)
-      .replace(/"current_state": "[^"]*"/, '"current_state": "initialized"');
-    stateRaw = stateRaw.replace(/<ISO-8601 timestamp>/g, nowIso);
-    const state = JSON.parse(stateRaw);
+    state.work_id = String(args.id);
+    state.task = task;
+    state.current_state = 'initialized';
+    for (const key of ['created_at', 'updated_at', 'timeout_at']) {
+      if (state[key] === '<ISO-8601 timestamp>') state[key] = nowIso;
+    }
     state.updated_at = nowIso;
     state.created_at = nowIso;
     state.timeout_at = timeoutIso;
