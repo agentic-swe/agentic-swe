@@ -1,6 +1,6 @@
 {
   "name": "agentic-swe",
-  "version": "3.4.0",
+  "version": "4.0.0-rc.1",
   "description": "Governed SWE pipeline for Gemini CLI, Claude Code, Cursor, and compatible hosts — structured phases, human gates, and 138+ specialist agents",
   "contextFileName": "GEMINI.md"
 }
