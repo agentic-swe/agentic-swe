@@ -61,13 +61,30 @@ jobs:
           npm install -g npm@11.21.3 --registry=https://registry.npmjs.org/
           npm --version
 
+      # The gate lives on the workflow revision (main / the dispatch commit). Older
+      # release tags may predate it; load it into $RUNNER_TEMP so the tag tree that
+      # gets published is unchanged.
       - name: Check release, tag, and package.json version
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          GATE_SHA: ${{ github.sha }}
         run: |
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/release.json"
-          node scripts/npm-publish-check.cjs --tag "$RELEASE_TAG" --release-json "$RUNNER_TEMP/release.json"
+          GATE="$RUNNER_TEMP/npm-publish-gate"
+          mkdir -p "$GATE/scripts/lib/shared"
+          for f in \
+            scripts/npm-publish-check.cjs \
+            scripts/release-prepare.cjs \
+            scripts/lib/shared/child-env.cjs \
+            scripts/lib/shared/redact.cjs
+          do
+            gh api "repos/${GITHUB_REPOSITORY}/contents/${f}?ref=${GATE_SHA}" --jq .content | base64 -d > "$GATE/$f"
+          done
+          node "$GATE/scripts/npm-publish-check.cjs" \
+            --tag "$RELEASE_TAG" \
+            --release-json "$RUNNER_TEMP/release.json" \
+            --repo "$GITHUB_WORKSPACE"
 
       - name: Install dependencies (npm ci)
         run: |

@@ -183,8 +183,13 @@ test('npm-publish checks the release before installing, testing, and publishing 
   assert.equal(publish, steps.length - 1, 'publish is the last step');
   assert.equal(steps.filter((s) => /npm publish/.test(runOf(s))).length, 1);
 
-  assert.match(runOf(steps[check]), /node scripts\/npm-publish-check\.cjs --tag "\$RELEASE_TAG" --release-json /);
+  assert.match(runOf(steps[check]), /node "\$GATE\/scripts\/npm-publish-check\.cjs"/);
+  assert.match(runOf(steps[check]), /--tag "\$RELEASE_TAG"/);
+  assert.match(runOf(steps[check]), /--release-json "\$RUNNER_TEMP\/release\.json"/);
+  assert.match(runOf(steps[check]), /--repo "\$GITHUB_WORKSPACE"/);
+  assert.match(runOf(steps[check]), /GATE_SHA|GATE="\$RUNNER_TEMP\/npm-publish-gate"/);
   assert.match(runOf(steps[check]), /gh release view "\$RELEASE_TAG" --repo "\$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease/);
+  assert.match(text, /GATE_SHA: \$\{\{ github\.sha \}\}/);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts.ci, 'npm run verify && npm run version:check && npm test');
 
