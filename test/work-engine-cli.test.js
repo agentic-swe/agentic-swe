@@ -29,6 +29,86 @@ describe('work-engine CLI', () => {
     }
   });
 
+  describe('init preserves --task text verbatim (no JSON / replace() corruption)', () => {
+    const goalCli = path.join(root, 'scripts', 'goal-engine.cjs');
+    const cases = {
+      'double quotes': 'fix the "login" bug',
+      'single quotes': "don't break it",
+      backslashes: 'path C:\\Users\\me\\new and \\n literal and trailing \\',
+      '$& (matched substring)': 'cost is $& dollars',
+      "$' and $` (pre/post match)": "a $' b $` c",
+      '$$ and $1 (dollar escapes)': 'price $$5 and $1 and $<name>',
+      'template placeholders': 'literal <work-id> and <ISO-8601 timestamp> and <user task>',
+      'newlines, tabs and unicode': 'line1\nline2\ttab \u2603 \u{1F600}',
+      'everything at once': '"q" \\ $& $\' $` $$ \n }{ ,',
+    };
+
+    for (const [label, task] of Object.entries(cases)) {
+      it(`work-engine init: ${label}`, () => {
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awe-cli-'));
+        try {
+          const r = spawnSync(
+            process.execPath,
+            [cli, 'init', '--id', 'q1', '--task', task, '--work-root', tmp, '--json'],
+            { encoding: 'utf8', cwd: root },
+          );
+          assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+          const out = JSON.parse(r.stdout.trim());
+          const state = JSON.parse(fs.readFileSync(path.join(out.workDir, 'state.json'), 'utf8'));
+          assert.strictEqual(state.task, task);
+          assert.strictEqual(state.work_id, 'q1');
+          assert.strictEqual(state.current_state, 'initialized');
+          assert.match(state.created_at, /^\d{4}-\d\d-\d\dT/);
+          // The written state must still validate through the engine.
+          const v = spawnSync(process.execPath, [cli, 'validate', '--work-dir', out.workDir, '--json'], {
+            encoding: 'utf8',
+            cwd: root,
+          });
+          assert.strictEqual(v.status, 0, v.stderr + v.stdout);
+        } finally {
+          fs.rmSync(tmp, { recursive: true, force: true });
+        }
+      });
+    }
+
+    it('work-engine init: id containing replacement patterns is preserved', () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awe-cli-'));
+      try {
+        const r = spawnSync(
+          process.execPath,
+          [cli, 'init', '--id', 'id-$&-$$', '--task', 't', '--work-root', tmp, '--json'],
+          { encoding: 'utf8', cwd: root },
+        );
+        assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+        const out = JSON.parse(r.stdout.trim());
+        const state = JSON.parse(fs.readFileSync(path.join(out.workDir, 'state.json'), 'utf8'));
+        assert.strictEqual(state.work_id, 'id-$&-$$');
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    });
+
+    for (const [label, objective] of Object.entries(cases)) {
+      it(`goal-engine init: ${label}`, () => {
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awe-goal-'));
+        try {
+          const r = spawnSync(
+            process.execPath,
+            [goalCli, 'init', '--id', 'g1', '--objective', objective, '--work-root', tmp, '--json'],
+            { encoding: 'utf8', cwd: root },
+          );
+          assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+          const out = JSON.parse(r.stdout.trim());
+          const goal = JSON.parse(fs.readFileSync(path.join(out.goalDir, 'goal.json'), 'utf8'));
+          assert.strictEqual(goal.objective, objective);
+          assert.strictEqual(goal.goal_id, 'g1');
+        } finally {
+          fs.rmSync(tmp, { recursive: true, force: true });
+        }
+      });
+    }
+  });
+
   it('init --budget-profile lean sets track ceilings and policy', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awe-cli-'));
     try {
