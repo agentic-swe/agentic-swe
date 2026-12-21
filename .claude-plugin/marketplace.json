@@ -12,7 +12,7 @@
       "name": "agentic-swe",
       "source": "./",
       "description": "Governed SWE pipeline: structured phases, human gates, three tracks (lean / standard / rigorous), catalog CI and routing, 138+ specialist agents.",
-      "version": "3.4.0",
+      "version": "4.0.0-rc.1",
       "author": {
         "name": "Suraj Gupta"
       },
