@@ -83,6 +83,64 @@ describe('buildSubmissionReadiness', () => {
     assert.ok(readiness.blockers.some((b) => b.includes('tier_totals')));
     fs.rmSync(tmp, { recursive: true, force: true });
   });
+
+  it('does not inherit pack scaffold debt when the consumer has no procedures store', () => {
+    const { emptyTierTotals } = require('../scripts/lib/work-engine/tier-totals.cjs');
+    const { suggestSkillEvalFromProcedures } = require('../scripts/lib/skills/skill-eval-suggestions.cjs');
+
+    const pack = fs.mkdtempSync(path.join(os.tmpdir(), 'sub-pack-debt-'));
+    fs.mkdirSync(path.join(pack, '.agentic-swe'), { recursive: true });
+    fs.mkdirSync(path.join(pack, 'skills'), { recursive: true });
+    fs.writeFileSync(
+      path.join(pack, '.agentic-swe', 'procedures.json'),
+      JSON.stringify({
+        version: 1,
+        procedures: [
+          {
+            id: 'p1',
+            eval_status: 'evaluated',
+            sources: ['organic-worklog'],
+            procedure: { verify: [{ command: 'npm run ghost-scaffold' }] },
+          },
+        ],
+      })
+    );
+    const packDebt = suggestSkillEvalFromProcedures({ projectRoot: pack, pluginRoot: pack });
+    assert.ok(
+      (packDebt.scaffold_candidates || []).includes('ghost-scaffold'),
+      'precondition: isolated pack must report scaffold debt'
+    );
+
+    const consumer = fs.mkdtempSync(path.join(os.tmpdir(), 'sub-no-store-'));
+    for (const id of ['feat-a', 'feat-b', 'feat-c']) {
+      const workDir = path.join(consumer, '.worklogs', id);
+      fs.mkdirSync(workDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(workDir, 'state.json'),
+        JSON.stringify({
+          work_id: id,
+          current_state: 'completed',
+          budget: { tier_totals: emptyTierTotals() },
+          history: [
+            { actor: 'engineer', from: 'implementation', to: 'validation' },
+            { actor: 'user', from: 'pr-creation', to: 'completed' },
+          ],
+        })
+      );
+    }
+    const readiness = buildSubmissionReadiness({
+      projectRoot: consumer,
+      pluginRoot: pack,
+      muscleMemoryOk: true,
+    });
+    assert.equal(readiness.fleet_submission_ready, true);
+    assert.equal(
+      readiness.blockers.some((b) => b.startsWith('Scaffold pending:') || b.startsWith('Promote pending:')),
+      false
+    );
+    fs.rmSync(consumer, { recursive: true, force: true });
+    fs.rmSync(pack, { recursive: true, force: true });
+  });
 });
 
 describe('fleet-submit', () => {

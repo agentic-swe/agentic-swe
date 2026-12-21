@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0-rc.1] - 2026-12-21
 
+### Fixed
+
+- **Fleet consumer submissions no longer inherit pack scaffold debt:** `buildSubmissionReadiness` only applies skill scaffold/promote blockers when the procedure store belongs to the consumer project. A pack with unevaluated ritual scaffolds no longer fails `fleet-submit` for a clean consumer that has no `.agentic-swe/procedures.json`.
+
 ### Added
 
 - **GitHub review assignment (M1.3):** `connector.requestReviewers(repo, number, { reviewers, team_reviewers })` posts to `pulls/{n}/requested_reviewers` and the `github.request_reviewers` tool exposes it through the tool runner. It reuses the existing `authorization.github_write` flag (default `false`) and the `github.pr.write` grant, so it is denied and journaled as `denied` until a human enables writes. Invalid input (non-positive PR number, empty/non-array/oversized lists, malformed logins or team slugs) fails closed with `BAD_INPUT` before any call. No dispatcher call site exists yet: the dispatcher's `reviewers` are internal agent roles, not GitHub logins.

@@ -32,6 +32,11 @@ function buildSubmissionReadiness(opts) {
   const organicAudit = auditOrganicTierTotals(projectRoot);
   const skillEval = suggestSkillEvalFromProcedures({ projectRoot, pluginRoot });
   const consumerDescent = latestJson(resultsDir, 'consumer-repo-descent-');
+  // resolveProcedureStoreRoot falls back to the pack when the consumer has no
+  // procedures.json. Pack scaffold/promote debt must not block a consumer
+  // submission that does not own that store.
+  const skillEvalOwnedByProject =
+    path.resolve(skillEval.store_root || '') === path.resolve(projectRoot);
 
   const blockers = [];
   if (path.resolve(projectRoot) === path.resolve(pluginRoot)) {
@@ -57,10 +62,10 @@ function buildSubmissionReadiness(opts) {
   if (portfolio.portfolio_multiplier > 0.02) {
     blockers.push('Production portfolio above 2% target');
   }
-  if ((skillEval.scaffold_candidates || []).length) {
+  if (skillEvalOwnedByProject && (skillEval.scaffold_candidates || []).length) {
     blockers.push(`Scaffold pending: ${skillEval.scaffold_candidates.join(', ')}`);
   }
-  if ((skillEval.promote_candidates || []).length) {
+  if (skillEvalOwnedByProject && (skillEval.promote_candidates || []).length) {
     blockers.push(`Promote pending: ${skillEval.promote_candidates.join(', ')}`);
   }
 
