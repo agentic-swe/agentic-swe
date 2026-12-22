@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-22
+
+Final release of the 4.0.0 line. Same as [4.0.0-rc.1](#400-rc1---2026-12-21), plus:
+
+### Fixed
+
+- **npm trusted publish no longer fails with a misleading 404:** `actions/setup-node` with `registry-url` can leave a dummy auth token that shadows OIDC for the registry PUT while provenance still signs. The publish workflow now strips that dummy auth before `npm publish --provenance`.
+
 ## [4.0.0-rc.1] - 2026-12-21
 
 ### Fixed
