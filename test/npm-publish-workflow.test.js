@@ -163,7 +163,9 @@ test('npm-publish references no secrets or npm tokens', () => {
   assert.doesNotMatch(text, /\bsecrets\./);
   assert.doesNotMatch(text, /NPM_TOKEN/);
   assert.doesNotMatch(text, /NODE_AUTH_TOKEN:\s*\$\{\{/);
-  assert.doesNotMatch(text, /_authToken=\$\{/);
+  // authToken / NODE_AUTH_TOKEN may appear only when clearing setup-node's dummy auth
+  assert.match(text, /unset NODE_AUTH_TOKEN/);
+  assert.match(text, /sed -i '\/_authToken\/d'/);
   const tokens = [...text.matchAll(/\$\{\{\s*([^}]*)\}\}/g)].map((m) => m[1].trim());
   for (const expr of tokens) assert.doesNotMatch(expr, /secrets/, expr);
   assert.ok(tokens.includes('github.token'), 'gh uses the job token (contents: read) to read the release');
