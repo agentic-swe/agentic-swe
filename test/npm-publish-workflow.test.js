@@ -161,7 +161,9 @@ test('npm-publish uses only SHA-pinned actions/checkout and actions/setup-node, 
 
 test('npm-publish references no secrets or npm tokens', () => {
   assert.doesNotMatch(text, /\bsecrets\./);
-  assert.doesNotMatch(text, /NPM_TOKEN|NODE_AUTH_TOKEN|_authToken/);
+  assert.doesNotMatch(text, /NPM_TOKEN/);
+  assert.doesNotMatch(text, /NODE_AUTH_TOKEN:\s*\$\{\{/);
+  assert.doesNotMatch(text, /_authToken=\$\{/);
   const tokens = [...text.matchAll(/\$\{\{\s*([^}]*)\}\}/g)].map((m) => m[1].trim());
   for (const expr of tokens) assert.doesNotMatch(expr, /secrets/, expr);
   assert.ok(tokens.includes('github.token'), 'gh uses the job token (contents: read) to read the release');
@@ -195,6 +197,8 @@ test('npm-publish checks the release before installing, testing, and publishing 
 
   const pub = steps[publish];
   assert.equal(pub.env.DIST_TAG, '${{ steps.check.outputs.dist_tag }}');
+  assert.match(runOf(pub), /sed -i '\/_authToken\/d' "\$NPM_CONFIG_USERCONFIG"/);
+  assert.match(runOf(pub), /^\s*unset NODE_AUTH_TOKEN$/m);
   assert.match(runOf(pub), /^\s*npm publish --provenance --access public --tag "\$DIST_TAG"$/m);
   assert.match(runOf(pub), /next\|latest\) ;;/, 'publish refuses a blank or unexpected dist-tag');
   assert.doesNotMatch(text, /npm (dist-tag|deprecate|unpublish)/);

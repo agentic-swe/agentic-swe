@@ -97,6 +97,10 @@ jobs:
       - name: Verify, version check, and tests (npm run ci)
         run: npm run ci
 
+      # setup-node with registry-url writes `_authToken=${NODE_AUTH_TOKEN}` and may
+      # export a dummy NODE_AUTH_TOKEN (XXXXX-...). That shadows npm's OIDC exchange
+      # for the registry PUT while provenance/sigstore still succeeds — publish then
+      # fails with a misleading 404. Strip the dummy auth so trusted publishing wins.
       - name: Publish with provenance
         env:
           DIST_TAG: ${{ steps.check.outputs.dist_tag }}
@@ -105,4 +109,8 @@ jobs:
             next|latest) ;;
             *) echo "::error::unexpected dist-tag '$DIST_TAG'"; exit 1 ;;
           esac
+          if [ -n "${NPM_CONFIG_USERCONFIG:-}" ] && [ -f "$NPM_CONFIG_USERCONFIG" ]; then
+            sed -i '/_authToken/d' "$NPM_CONFIG_USERCONFIG"
+          fi
+          unset NODE_AUTH_TOKEN
           npm publish --provenance --access public --tag "$DIST_TAG"
